@@ -1,0 +1,12 @@
+# Build output
+/Gorky17Trainer.exe
+/release/
+
+# Your own saved settings
+/profiles/
+*.g17profile
+
+# Editors
+.vs/
+.vscode/
+.claude/

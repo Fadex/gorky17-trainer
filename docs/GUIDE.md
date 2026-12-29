@@ -1,0 +1,172 @@
+# Guide
+
+**This page contains spoilers**: bosses, chests and where good weapons may be.
+
+- [Setup](#setup)
+- [Enemies](#enemies), [Allies](#allies), [Weapons](#weapons), [Items](#items)
+- [Loot](#loot)
+- [Battles](#battles)
+
+On an unchanged game the trainer opens with its suggested settings; otherwise it shows what is in the game now. Values are
+always computed from the originals, so they never stack.
+
+## Setup
+
+**Preset** sets the values below it, but not which weapons and throwables the loot includes. **New run** then uses them.
+Change any value and it says **Custom** and locks, so your values are not lost by accident; **Unlock** frees it.
+
+| | Health, damage | Stun / freeze | Strength | Reinforcements | Boss, soldier fights | More healing | Distraction / lost / extra / armor |
+|---|---|---|---|---|---|---|---|
+| Very easy | -30% | 2 / 2 turns | 10 | 0 | no | yes | 40 / 30 / 0 / 25 |
+| Easy | -15% | 2 / 2 turns | 20 | 0 | no | yes | 45 / 15 / 0 / 25 |
+| Normal | original | 2 / 2 turns | 30 | 0 | no | no | 50 / 0 / 0 / 25 |
+| Hard | +15% | 1 / 2 turns | 30 | 15 | no | no | 58 / 50 / 1 / 25 |
+| Very hard (suggested) | +30% | 1 / 2 turns | 30 | 30 | yes | no | 66 / 33 / 1 / 25 |
+| Brutal | +40% | 1 / 1 turn | 40 | 40 | yes | no | 70 / 30 / 1 / 25 |
+| Nightmare | +50% | 1 / 1 turn | 50 | 50 | yes | no | 75 / 25 / 1 / 30 |
+
+Higher values are for your own variants. All presets make the gas antidotes work; in the original they do nothing. **Normal**
+without a new run is the original game with working gas antidotes.
+
+- **Enemy health** and **damage**: -90 to +500 percent, rounded to the nearest 1, 5 or 10.
+- **Stunned / frozen enemies lose 1 turn, not 2**: dart gun, shocker, stun grenade, Medusa's breath; nitrogen thrower. Your own
+  characters are stunned and frozen as long as before.
+- **Monsters**, **Loot**, **Immunities and armor**: **Randomise** changes only that part, **Original** undoes it. The **Loot** and
+  **Battles** tabs have the same buttons.
+- **New run** randomises all three and shows its seed. The same seed with the same options and trainer version gives the same
+  run. Allies, weapons and sliders stay as they are.
+
+The other tabs show the details and let you change single values.
+
+## Enemies
+
+- Health, damage, armor and immunities of each kind. Yellow cells differ from the original or the slider; empty a number to
+  follow the slider again.
+- Medusa, the Child and Lamare share their immunities with the ally of the same kind.
+- Changes apply to battles that start afterwards. A save made mid-battle keeps the old values.
+- The invisible enemy in the parking area is only part of a cutscene and keeps its own attack damage.
+
+### Random immunities and armor
+
+With the suggested settings:
+
+- About two in three monsters are immune to distraction. Human soldiers always are, unless the setting is 0.
+- Every other original immunity has a 33% chance to go, and each monster gets one new one on average.
+- No type except distraction and fuel is stopped by more than about a third of the monsters. None is made immune to more than
+  three types, or to distraction, stun and freezing together. Bullets, blades and explosives always work.
+- The toughest monsters keep their protection from distraction, stun and freezing, and never get lighter armor.
+- A quarter of the monsters move one armor class up or down.
+- Medusa, the Child and Lamare are left alone.
+- The game stores immunities in its saves, so a save made with changed ones keeps them after **Restore original**.
+
+## Allies
+
+- Statistics and starting inventory of each friendly character.
+- Ovitz, Sullivan and Trantigne are set up when you start a new game. Others are set up when they first appear, so apply before
+  reaching them.
+- **Monitors (museum)** are what you protect in the monitor battle. Only their health matters.
+
+## Weapons
+
+- Damage and its effect on each armor class, for every weapon you can get in the game.
+- **Recharge** for the flame and nitrogen thrower, blaster, ion rifle and shocker: 1 = fires every turn, 3 = every third turn.
+- The Uzi is called "chaingun" in the game's files.
+- A weapon already stored in a save may keep its old damage. Recharge changes reach saves too.
+
+## Items
+
+- **Armor**: how much damage it takes off every hit, and which kinds of attack it stops completely.
+- **Healing**: how much health each item gives back. The two antidotes only cure, so they have a check box instead.
+- Items already stored in a save may keep their old values.
+
+## Loot
+
+The tab lists all 42 chests and three guns that lie elsewhere, in story order, with their contents and a value from 1 to 10.
+Order and value are estimates. 10 is kept for chests with a 200-damage weapon (missile, lightning strike, energy beam).
+
+Random loot changes weapons, ammunition and, if you want, throwables and armor. Better chests tend to get better things. Items
+the story needs never move. Apply before starting a new game: places already visited in a save keep their loot.
+
+### Weapons
+
+- No duplicates beyond those of the original game: two each of dart gun, Uzi, shocker, nitrogen and flame thrower, one each of
+  napalm launcher, rocket launcher, blaster, shotgun and ion rifle. Melee weapons and 200-damage weapons only trade places.
+- Ovitz, Sullivan and Trantigne should have three pistols and three rifles between them. The chests hold one for each of them who
+  starts without, in the first half of the game.
+- For each of the three who starts with another weapon, such as an Uzi, the chests hold one less of it. The rocket launcher
+  stays because of the hotel door.
+- The rocket launcher usually comes before the city, and the hotel door accepts it. Its original chest gets a flame thrower,
+  napalm launcher or blaster, which opens the door as well. As in the original, the door needs the special rocket from the
+  chest at the top of the ladder in the city.
+- The blaster or the ion rifle always turns up between the museum basement and the observatory, or in one of ten runs already
+  before. The other one comes by the end of the city. Neither is ever in the laboratory, where only a few fights are left.
+- Weapons a run relies on are never in a chest marked easy to miss.
+
+### Ammunition
+
+- A weapon that uses ammunition always has some in the same chest. A chest with one that recharges has none.
+- Ammunition only appears for weapons from an earlier part of the game or the same chest. Bullets may also come shortly before
+  their gun, if both are in the same part (see **When** on the Loot tab).
+- Bullets add up to at least 110% of the original firepower in every chapter, with at least 75% of the original rifle rounds.
+  They grow with tougher random battles and with **Enemy health** above 30%. **New run** takes care of the order; otherwise
+  randomise the monsters before the loot.
+- Stacks of shotgun ammunition are about 20% bigger.
+- Napalm, rockets and darts are scarce: a stack with the weapon, then one per later chapter. The earlier the weapon turns up,
+  the more there is.
+- Ammunition follows what Ovitz, Sullivan and Trantigne start with, so set that on the Allies tab before randomising. Bullets
+  missing from their bags are made up for in the port.
+
+### Options
+
+- **Include grenades and knives**: grenades are the most common, vodka and gasoline a bit rarer, and gas grenades, stun
+  grenades, molotovs and time bombs rare. Throwing knives come on top of a chest's contents, about 50 in the whole game, up to
+  the museum.
+- **Include armor**: the same three vests, two bullet proof vests and three kevlar vests in other places. The port has two to
+  four pieces, and about one run in four has a kevlar vest there. At least three come before the city.
+- **Include fixed places**: three guns that do not lie in a chest take part. Each keeps its original find in one of five runs.
+  - **Across the plank in the port** Ovitz finds another gun, more often a strong one, and the shotgun goes to a chest. If none
+    of the main three starts with a gun, it is one that uses bullets, because the oxygen tank in the port has to be shot.
+  - **Behind the boards in the factory** lies a weapon that recharges, one with 200 damage or the rocket launcher. The
+    200-damage weapons have no model of their own, so they look like a grenade there.
+  - **In the car trunk in the garage** is mostly a 200-damage weapon, sometimes a nitrogen or flame thrower, and rarely the
+    rocket launcher, ion rifle or blaster. The attracting device goes to a chest.
+- **Boost healing items** (off by default): 25 to 40% more healing in each chapter. The rest of a seed's loot stays the same.
+
+## Battles
+
+The tab lists all 44 battles, roughly in story order, with their monsters. Lines spoken in a battle may still mention the original
+monster. Changes apply to battles that start afterwards.
+
+- **Strength**: 0 swaps monsters for weaker ones, 50 for similar ones, 100 for much stronger ones. Over the whole game, 30 comes
+  out as strong as the original.
+- **Reinforcements**: how many battles get a new group, and how strong it is.
+
+  | | Battles with a new group | Groups |
+  |---|---|---|
+  | 0 | none | |
+  | 15 | 1 in 4 | as at 30 |
+  | 30 | 5 in 10 | mostly two monsters, a bit weaker |
+  | 50 | 8 in 10 | mostly three or four, stronger |
+  | 100 | all with room for one | bigger still, often a second group from turn 6 to 8 on |
+
+- **Also in boss and soldier fights**: these get a new group as often as other battles. The battle ends when all are dead, not
+  just the boss. Soldier fights get two to four more soldiers.
+
+### Monsters
+
+- Ordinary monsters are swapped for others of similar strength, with their own attacks. Those that attack from afar (Garcia, Fang,
+  Jetelmer, Lucy, Sister of Mercy, Squeaker) are only swapped for each other. Garcias mostly stay.
+- These never change: bosses and their helpers, soldiers, the parking area battle, and monsters a cutscene shows right before the
+  battle.
+- The **Invisible** is never replaced. From the museum on it may take another's place, one per battle.
+
+### Reinforcements
+
+- They come as a group: two or three at once, three one after the other, or four light ones at once. The first come in turns 2 to 5.
+  In the port a single Garcia may come instead. They do not come if the battle ends first.
+- They get stronger as the game goes on. Harmless monsters that only soak up bullets are never sent.
+- About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins in turn 7
+  to 9.
+- The battle with the Invisibles at the **generator in the laboratory** always gets more of them with **Reinforcements** above 0,
+  in turns 2 to 5: 14 in all at 30 instead of 5, about 17 at 50 and 23 at 100. Random loot has bullets for them.
+- The original reinforcements come between one turn earlier and two turns later than usual.
