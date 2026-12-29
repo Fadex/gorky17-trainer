@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace Gorky17Trainer
+{
+    // Finds the installed copies of the game.
+    internal static class GameFolders
+    {
+        // The most likely one first
+        public static List<string> Find()
+        {
+            var places = new List<string> { AppDomain.CurrentDomain.BaseDirectory };
+            using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+            {
+                places.Add(Read(hklm, @"SOFTWARE\Metropolis\G17", "dst"));    // GOG and Steam both write this
+                places.Add(@"C:\Program Files (x86)\GOG Galaxy\Games\Gorky17");
+                places.Add(@"C:\GOG Games\Gorky 17");
+                foreach (string library in SteamLibraries(Read(hklm, @"SOFTWARE\Valve\Steam", "InstallPath")))
+                    places.Add(Path.Combine(library, @"steamapps\common\Gorky 17"));
+            }
+            var result = new List<string>();
+            foreach (string place in places)
+            {
+                if (!Patcher.IsGameDir(place)) continue;
+                string dir = Path.GetFullPath(place).TrimEnd('\\');
+                if (!result.Exists(r => r.Equals(dir, StringComparison.OrdinalIgnoreCase))) result.Add(dir);
+            }
+            return result;
+        }
+
+        // "Steam", "GOG" or "" if it cannot be told
+        public static string Store(string dir)
+        {
+            if (dir.IndexOf(@"\steamapps\", StringComparison.OrdinalIgnoreCase) >= 0) return "Steam";
+            return Directory.GetFiles(dir, "goggame-*").Length > 0 ? "GOG" : "";
+        }
+
+        private static string Read(RegistryKey root, string key, string name)
+        {
+            using (RegistryKey k = root.OpenSubKey(key)) return k == null ? null : k.GetValue(name) as string;
+        }
+
+        // Steam itself and the library folders on other drives
+        private static List<string> SteamLibraries(string steam)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(steam)) return result;
+            result.Add(steam);
+            try
+            {
+                string list = Path.Combine(steam, @"steamapps\libraryfolders.vdf");
+                if (File.Exists(list))
+                    foreach (Match m in Regex.Matches(File.ReadAllText(list), "\"path\"\\s+\"([^\"]+)\""))
+                        result.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+            }
+            catch (IOException) { }                     // the button is still there
+            catch (UnauthorizedAccessException) { }
+            return result;
+        }
+    }
+}

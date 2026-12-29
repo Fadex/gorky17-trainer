@@ -26,7 +26,6 @@ namespace Gorky17Trainer
 
         public MainForm(string gameDir)
         {
-            Text = "Gorky 17 Trainer " + GetType().Assembly.GetName().Version.ToString(2);
             Font = new Font("Segoe UI", 9f);
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -43,7 +42,7 @@ namespace Gorky17Trainer
             status.AutoEllipsis = true;
             folder.Text = "Game folder...";
             folder.AutoSize = true;
-            folder.Click += (s, e) => Browse();
+            folder.Click += (s, e) => ChooseFolder();
             bottom.Controls.Add(folder, 1, 0);
             load.Text = "Load...";
             load.AutoSize = true;
@@ -110,11 +109,14 @@ namespace Gorky17Trainer
         {
             patcher = null;
             tips.SetToolTip(folder, dir ?? "");
+            Text = "Gorky 17 Trainer " + GetType().Assembly.GetName().Version.ToString(2);
             if (Patcher.IsGameDir(dir))
             {
                 try
                 {
                     patcher = new Patcher(dir);
+                    string store = GameFolders.Store(dir);
+                    if (store != "") Text += " - " + store;
                     Reload();
                 }
                 catch (Exception ex)
@@ -180,6 +182,27 @@ namespace Gorky17Trainer
                 }
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        // With more than one copy installed, a menu to switch between them
+        private void ChooseFolder()
+        {
+            System.Collections.Generic.List<string> found = GameFolders.Find();
+            if (found.Count < 2)
+            {
+                Browse();
+                return;
+            }
+            var menu = new ContextMenuStrip();
+            foreach (string dir in found)
+            {
+                string game = dir, store = GameFolders.Store(dir);
+                var item = new ToolStripMenuItem((store == "" ? "" : store + ": ") + dir.Replace("&", "&&"), null, (s, e) => Open(game));
+                item.Checked = patcher != null && string.Equals(Path.GetFullPath(patcher.GameDir).TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase);
+                menu.Items.Add(item);
+            }
+            menu.Items.Add("Other folder...", null, (s, e) => Browse());
+            menu.Show(folder, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
         }
 
         private void Browse()

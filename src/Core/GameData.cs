@@ -31,11 +31,16 @@ namespace Gorky17Trainer
             @"^[ \t]*#include[ \t]+(?:classes\\)?(\w+\.ss?)\b[^\r\n]*", RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
         public readonly List<ScriptFile> Files = new List<ScriptFile>();
-        public readonly GameExe Exe = new GameExe();                    // code changes, for what scripts cannot do
+        public readonly GameExe Exe;                                    // code changes, for what scripts cannot do
         public readonly List<string> ClassNames = new List<string>();   // every file name under classes\
 
         private readonly Dictionary<string, ScriptFile> classes =
             new Dictionary<string, ScriptFile>(StringComparer.OrdinalIgnoreCase);
+
+        private GameData(string gameDir)
+        {
+            Exe = new GameExe(gameDir);
+        }
 
         public ScriptFile Class(string fileName)
         {
@@ -50,7 +55,7 @@ namespace Gorky17Trainer
 
         public static GameData Load(string gameDir, Manifest applied)
         {
-            var data = new GameData();
+            var data = new GameData(gameDir);
             foreach (string archive in Archives(gameDir))
             {
                 using (var file = new FileStream(Path.Combine(gameDir, archive), FileMode.Open, FileAccess.Read, FileShare.Read))

@@ -135,7 +135,7 @@ namespace Gorky17Trainer
             GameData data = LoadData();
             foreach (IFeature feature in Features.All) feature.Apply(data, profile);
 
-            var manifest = new Manifest { Profile = profile, ExePatches = data.Exe.Patches(GameDir) };
+            var manifest = new Manifest { Profile = profile, ExePatches = data.Exe.Patches() };
             var patches = new List<KeyValuePair<Change, byte[]>>();
             var ends = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             List<NewArchive> rebuilt = Rebuild(data, manifest);

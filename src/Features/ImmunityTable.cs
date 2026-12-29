@@ -83,13 +83,10 @@ namespace Gorky17Trainer
     {
         // The routine that fills the table when the game starts. It is 6 KB of single assignments,
         // so a copy loop, the new table and the savegame fix below all fit in its place.
-        private const int Fill = 0x4C91C0, FillEnd = 0x4CAA22;
-        private const int NewTable = Fill + 0x100;
-        private const int LiveTable = 0x6D2070;
+        private const int FillSize = 0x1862, MergeAt = 0x20, TableAt = 0x100;
 
         // Loading a save replaces the table with the save's copy; this jump follows that.
-        private const int AfterLoad = 0x472647, LoadContinue = 0x472572;
-        private const int Merge = Fill + 0x20;
+        private const int LoadContinue = -0xD5;     // where the loader goes on, from AfterLoad
 
         private const int Record = 0x30, Capacity = 50, CountOffset = Record * Capacity;
         private const int TableSize = CountOffset + 4;
@@ -98,13 +95,14 @@ namespace Gorky17Trainer
         {
             byte[] table = BuildTable(profile);
             if (table == null) return;
-            if (NewTable + table.Length > FillEnd) throw new InvalidOperationException("Immunity table does not fit.");
-            var code = new byte[NewTable - Fill + table.Length];
-            Put(code, 0, FillCode());
-            Put(code, Merge - Fill, MergeCode());
-            Put(code, NewTable - Fill, table);
-            data.Exe.Write(Fill, code);
-            data.Exe.Write(AfterLoad, Jump(AfterLoad, Merge));
+            if (TableAt + table.Length > FillSize) throw new InvalidOperationException("Immunity table does not fit.");
+            var code = new byte[TableAt + table.Length];
+            ExeVersion exe = data.Exe.Version;
+            Put(code, 0, FillCode(exe));
+            Put(code, MergeAt, MergeCode(exe));
+            Put(code, TableAt, table);
+            data.Exe.Write(exe.ImmunityFill, code);
+            data.Exe.Write(exe.AfterLoad, Jump(exe.AfterLoad, exe.ImmunityFill + MergeAt));
         }
 
         // null if the profile leaves everything as it was
@@ -141,10 +139,10 @@ namespace Gorky17Trainer
             return changed ? table : null;
         }
 
-        private static byte[] FillCode()
+        private static byte[] FillCode(ExeVersion exe)
         {
             var c = new List<byte> { 0x56, 0x57 };                              // push esi / push edi
-            c.Add(0xBE); c.AddRange(BitConverter.GetBytes(NewTable));           // mov esi, NewTable
+            c.Add(0xBE); c.AddRange(BitConverter.GetBytes(exe.ImmunityFill + TableAt));           // mov esi, new table
             c.AddRange(new byte[] { 0x8B, 0xF9 });                              // mov edi, ecx
             c.Add(0xB9); c.AddRange(BitConverter.GetBytes(TableSize / 4));      // mov ecx, size
             c.AddRange(new byte[] { 0xF3, 0xA5, 0x5F, 0x5E, 0xC3 });            // rep movsd / pop edi / pop esi / ret
@@ -154,11 +152,11 @@ namespace Gorky17Trainer
         // Puts the new immunities over the save's, but keeps what the player has already discovered:
         // 2 instead of 1 for an immunity, positive instead of negative for armor.
         // The save may be from the original game, whose list is shorter.
-        private static byte[] MergeCode()
+        private static byte[] MergeCode(ExeVersion exe)
         {
             var c = new List<byte> { 0x60 };                                    // pushad
-            c.Add(0xBE); c.AddRange(BitConverter.GetBytes(NewTable));           // mov esi, NewTable
-            c.Add(0xBF); c.AddRange(BitConverter.GetBytes(LiveTable));          // mov edi, LiveTable
+            c.Add(0xBE); c.AddRange(BitConverter.GetBytes(exe.ImmunityFill + TableAt));           // mov esi, new table
+            c.Add(0xBF); c.AddRange(BitConverter.GetBytes(exe.ImmunityTable));          // mov edi, live table
             c.Add(0xB9); c.AddRange(BitConverter.GetBytes(Immunities.Table.Length));    // mov ecx, records
             c.AddRange(new byte[]
             {
@@ -190,10 +188,10 @@ namespace Gorky17Trainer
                 0x75, 0xC8                              //   jnz record
             });
             c.AddRange(new byte[] { 0xC7, 0x05 });                              // mov dword [count], records
-            c.AddRange(BitConverter.GetBytes(LiveTable + CountOffset));
+            c.AddRange(BitConverter.GetBytes(exe.ImmunityTable + CountOffset));
             c.AddRange(BitConverter.GetBytes(Immunities.Table.Length));
             c.Add(0x61);                                                        // popad
-            c.AddRange(Jump(Merge + c.Count, LoadContinue));
+            c.AddRange(Jump(exe.ImmunityFill + MergeAt + c.Count, exe.AfterLoad + LoadContinue));
             return c.ToArray();
         }
 

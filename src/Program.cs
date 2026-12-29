@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
-using Microsoft.Win32;
 
 namespace Gorky17Trainer
 {
@@ -19,6 +17,7 @@ namespace Gorky17Trainer
         //   --randomize <seed>           random immunities and armor (the same seed gives the same result)
         //   --randomize-loot <seed>      random weapons and ammunition in the chests
         //   --boost-healing              random loot has about a third more healing
+        //   --scarce-ammo                random loot has less ammunition
         //   --randomize-monsters <seed>  random monsters and reinforcements in the battles
         //   --boss-reinforcements        random battles include reinforcements for boss and soldier fights
         //   --monster-strength <n>       how strong random monsters are, 0 to 100 (30 = like the original ones, the default)
@@ -63,7 +62,7 @@ namespace Gorky17Trainer
                     else if (args[i] == "--restore") restore = true;
                     else throw new ArgumentException("Unknown option: " + args[i]);
                 }
-                if (game == null) game = DetectGameDir();
+                if (game == null) game = GameFolders.Find().Find(f => true);
 
                 if (restore || seed != null || lootSeed != null || monsterSeed != null || !profile.IsOriginal)
                 {
@@ -105,20 +104,6 @@ namespace Gorky17Trainer
             int n = Number(s);
             if (n < 0 || n > 100) throw new ArgumentException("Between 0 and 100, please: " + s);
             return n;
-        }
-
-        private static string DetectGameDir()
-        {
-            var candidates = new List<string>();
-            candidates.Add(AppDomain.CurrentDomain.BaseDirectory);
-            using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
-            using (RegistryKey key = hklm.OpenSubKey(@"SOFTWARE\Metropolis\G17"))
-            {
-                if (key != null) candidates.Add(key.GetValue("dst") as string);
-            }
-            candidates.Add(@"C:\Program Files (x86)\GOG Galaxy\Games\Gorky17");
-            candidates.Add(@"C:\GOG Games\Gorky 17");
-            return candidates.Find(Patcher.IsGameDir);
         }
     }
 }

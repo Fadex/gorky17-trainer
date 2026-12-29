@@ -74,7 +74,7 @@ namespace Gorky17Trainer
                     if (wanted == original || (!defined && !stat.CanAdd)) continue;
                     if (stat.Key == Recharge)
                     {
-                        data.Exe.Write(RechargeOf(weapon.File).Address, BitConverter.GetBytes(Math.Max(stat.Min, Math.Min(stat.Max, wanted))));
+                        data.Exe.Write(RechargeOf(weapon.File).Address + data.Exe.Version.ClassShift, BitConverter.GetBytes(Math.Max(stat.Min, Math.Min(stat.Max, wanted))));
                         continue;
                     }
                     weapon.Script.Text = ScriptText.Set(weapon.Script.Text, stat.Key, wanted, "max_damage");
