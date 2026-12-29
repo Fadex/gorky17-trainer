@@ -40,12 +40,14 @@ namespace Gorky17Trainer
     // - Armor: the same eight pieces, but some trade places with a stack in a better or earlier chest. The best go to the
     //   best chests. One kevlar vest may turn up in the port now and then, the others from the museum on. Everyone gets
     //   something before the city, and the one from the laboratory mostly comes sooner.
+    // - Scarce ammunition, if wanted, is the same run with smaller stacks, and a little more vodka and gasoline.
     internal sealed class LootRandomizer
     {
         public bool Armor = true;
         public bool Throwables = true;
         public bool FixedPlaces = true; // guns outside chests: the plank scene, the boards in the factory, the car trunk
         public bool Healing;            // a bit more of it
+        public bool ScarceAmmo;         // every stack gives less
 
         private sealed class Gun
         {
@@ -60,14 +62,15 @@ namespace Gorky17Trainer
 
         private static readonly Gun[] Guns =
         {
-            // Worth, from experience: dart gun < shocker = Uzi < rifle < nitrogen; napalm = flame < rocket launcher
+            // Worth, from experience: dart gun < Uzi < rifle < napalm = flame < rocket launcher. For the shocker and
+            // the nitrogen thrower see Worth().
             new Gun { Class = DeviceGun, Tier = 3, From = 2, Until = 10 },      // for one use; only if the trunk takes part
             new Gun { Class = "cw_dartgun.s", Ammo = "ca_darts.s", Tier = 3.5, Copies = 2 },
             new Gun { Class = "cw_chaingun.s", Ammo = "ca_chaingun_ammo.s", Tier = 4, Copies = 2 },
             new Gun { Class = "cw_riffle.s", Ammo = "ca_riffleammo.s", Tier = 5, Copies = 0 },   // see AddSidearm
             new Gun { Class = ShotgunGun, Ammo = Shells, Tier = 5.5 },      // only if the plank scene takes part
-            new Gun { Class = "cw_shocker.s", Tier = 4, Copies = 2 },
-            new Gun { Class = "cw_nitrogen_thrower.s", Tier = 6, From = 2, Copies = 2 },
+            new Gun { Class = ShockerGun, Tier = 6, Copies = 2 },
+            new Gun { Class = NitrogenGun, Tier = 7, From = 2, Copies = 2 },
             new Gun { Class = "cw_napalm_launcher.s", Ammo = "ca_napalm.s", Tier = 7 },
             new Gun { Class = "cw_flame_thrower.s", Tier = 7, Copies = 2 },
             new Gun { Class = "cw_rocket_launcher.s", Ammo = "ca_rockets.s", Tier = 7.5, From = 2, Until = 8, Needed = true },
@@ -107,6 +110,8 @@ namespace Gorky17Trainer
         };
         private const string PistolGun = "cw_pistol.s", RifleGun = "cw_riffle.s", ShotgunGun = "cw_shotgun.s";
         private const string IonGun = "cw_ion_rifle.s", BlasterGun = "cw_blaster.s", DeviceGun = "cw_actracting_device.s";
+        private const string ShockerGun = "cw_shocker.s", NitrogenGun = "cw_nitrogen_thrower.s";
+        private const double ShortShocker = 4, ShortNitrogen = 5;       // their worth if enemies lose only one turn
         private const string LabBlaster = "05l_blaster";    // the original one
         private const int SidearmsUntil = 7;    // phase: the museum with the old ship, about half of the game
         private const string Rifle = "ca_riffleammo.s", Pistol = "ca_pistolammo.s", Shells = "ca_shotgun_ammo.s";
@@ -189,6 +194,7 @@ namespace Gorky17Trainer
         private string prize;           // the blaster or ion rifle, whichever comes by the middle of the game
         private int prizeFrom, prizeUntil;      // phases
         private bool shotgunStays, ionStays, deviceStays;    // this time, although they may move
+        private bool shortStun, shortFreeze;
         private List<string> startAmmo;
         private Dictionary<string, int> startGuns, startRounds;     // by ammunition: what the main three have now
         private Dictionary<string, int> usualGuns;                  // and in the original game
@@ -207,6 +213,8 @@ namespace Gorky17Trainer
         public void Run(GameData data, Profile profile, Random source)
         {
             random = source;
+            shortStun = profile.ShortStun;
+            shortFreeze = profile.ShortFreeze;
             chests = Chest.All(data).FindAll(c => FixedPlaces || !c.Loose);
             health = BattleFeature.HealthRatios(data, profile);
             // Up to the usual setting of the health slider the bullets are enough as they are.
@@ -222,6 +230,7 @@ namespace Gorky17Trainer
             for (int attempt = 0; attempt < 5000; attempt++)
             {
                 if (!Roll()) continue;
+                if (ScarceAmmo) CutAmmo();
                 Clear(profile);
                 foreach (Chest chest in chests)
                     foreach (Slot slot in slots[chest])
@@ -231,9 +240,34 @@ namespace Gorky17Trainer
                     }
                 if (Throwables) AddKnives(profile);
                 if (Healing) AddHealing(profile);
+                if (ScarceAmmo) AddBottles(profile);
                 return;
             }
             throw new InvalidOperationException("No fair loot could be found. Try again.");
+        }
+
+        // Weapons that cost enemies their turns are worth less if it is only one.
+        private double Worth(Gun gun)
+        {
+            if (shortStun && gun.Class == ShockerGun) return ShortShocker;
+            if (shortFreeze && gun.Class == NitrogenGun) return ShortNitrogen;
+            return gun.Tier;
+        }
+
+        private static readonly string[] Bottles = { "cw_vodka.s", "cw_gasoline.s" };
+        private const int MoreBottles = 3;      // of each
+
+        // Makes up a little for scarce ammunition: one more bottle in a few small stacks.
+        private void AddBottles(Profile profile)
+        {
+            foreach (string bottle in Bottles)
+            {
+                var stacks = new List<Slot>();
+                foreach (Chest chest in chests)
+                    if (!chest.Loose) stacks.AddRange(slots[chest].FindAll(s => Same(s.Class, bottle) && s.Source.Ids.Count < 5));
+                Shuffled(stacks);
+                for (int i = 0; i < Math.Min(MoreBottles, stacks.Count); i++) profile.MoreLoot[stacks[i].Source.Ids[0]] = 1;
+            }
         }
 
         private void ChoosePrize()
@@ -630,6 +664,27 @@ namespace Gorky17Trainer
                     if (Same(slot.Class, Shells)) slot.Count = (int)Math.Round(Rounds(slot.Class, slot.Count) * ShellBoost);
         }
 
+        private const double ScarceShare = 0.72;    // of the usual rounds: about 85% of the original firepower
+
+        // Takes its share from every stack, at least one round is left. What rounding gives or takes is made up for in the
+        // next stack of the kind. Ovitz keeps all in the plank scene, where he fights alone, and the rocket for the hotel
+        // door is not touched. Darts are rarer than in the original anyway. Comes last, so the rest of a run is the same with and without it.
+        private void CutAmmo()
+        {
+            var owed = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            for (int phase = 1; phase < Chest.Phases.Length; phase++)
+                foreach (Chest chest in chests.FindAll(c => c.Phase == phase && !c.Scene))
+                    foreach (Slot slot in slots[chest].FindAll(s => s.Kind == Kind.Ammo && !Same(s.Class, "ca_darts.s")))
+                    {
+                        int items = slot.Source.Ids.Count;
+                        double wanted, rest;
+                        owed.TryGetValue(slot.Class, out rest);
+                        wanted = Rounds(slot.Class, slot.Count) * items * ScarceShare + rest;
+                        slot.Count = Math.Max(1, (int)Math.Round(wanted / items));
+                        owed[slot.Class] = wanted - slot.Count * items;
+                    }
+        }
+
         private string SceneAmmo()
         {
             if (!FixedPlaces) return Shells;
@@ -783,9 +838,9 @@ namespace Gorky17Trainer
                 if (places[i].Chest.Scene && (guns[i].Class == ShotgunGun) != shotgunStays) cost += Impossible;
                 int phase = places[i].Chest.Phase;
                 bool boards = places[i].Chest.Boards;
-                if (boards && ((guns[i].Class == IonGun) != ionStays || (guns[i].Ammo != null && !guns[i].Needed) || guns[i].Tier < 6)) cost += Impossible;
+                if (boards && ((guns[i].Class == IonGun) != ionStays || (guns[i].Ammo != null && !guns[i].Needed) || TooPlain(guns[i]))) cost += Impossible;
                 bool device = guns[i].Class == DeviceGun, trunk = places[i].Chest.Trunk;
-                if (trunk && (device != deviceStays || (guns[i].Ammo != null && !guns[i].Needed) || (!device && guns[i].Tier < 6))) cost += Impossible;
+                if (trunk && (device != deviceStays || (guns[i].Ammo != null && !guns[i].Needed) || (!device && TooPlain(guns[i])))) cost += Impossible;
                 if (trunk && (guns[i].Class == BlasterGun || guns[i].Class == IonGun)) cost -= 2;     // or they would hardly ever be there
                 if (device && places[i].Chest.Scene) cost += Impossible;      // Ovitz has to fight with it
                 if (boards && guns[i].Class == BlasterGun) cost -= 1.5;     // a worthy find
@@ -801,7 +856,7 @@ namespace Gorky17Trainer
                 if (guns[i].Needed && boards) cost += 1.1;                    // likewise
                 if (guns[i].Sure && places[i].Chest.CanMiss) cost += Impossible;
                 if (IsDoorKey(places[i].Slot) && !Among(Heavy, guns[i].Class)) cost += Impossible;
-                double off = guns[i].Tier - Target(places[i].Chest);
+                double off = Worth(guns[i]) - Target(places[i].Chest);
                 cost += off * off / 6 + guns[i].Hurry * phase;
                 for (int j = 0; j < i; j++)     // two of a kind should not come soon after each other
                 {
@@ -810,6 +865,12 @@ namespace Gorky17Trainer
                 }
             }
             return cost;
+        }
+
+        // Not good enough for the boards and the trunk. The shocker never is.
+        private bool TooPlain(Gun gun)
+        {
+            return Worth(gun) < 6 || gun.Class == ShockerGun;
         }
 
         // The laboratory is too late for the first of a kind: another must come earlier, where it is not easy to miss.
@@ -994,7 +1055,7 @@ namespace Gorky17Trainer
                 Chest chest = place.Key;
                 Slot slot = place.Value;
                 int items = slot.Source.Ids.Count;
-                bool rich = slots[chest].Exists(s => s.Kind == Kind.Super || (s.Kind == Kind.Gun && dealt[s].Tier > chest.Rating + 2));
+                bool rich = slots[chest].Exists(s => s.Kind == Kind.Super || (s.Kind == Kind.Gun && Worth(dealt[s]) > chest.Rating + 2));
                 slot.Class = Weighted(Thrown, t =>
                 {
                     if (chest.Phase < t.From || chest.Phase > t.Until) return 0;

@@ -40,6 +40,7 @@ namespace Gorky17Trainer
         private readonly CheckBox places = Check("Include fixed places",
             "Guns that do not lie in a chest: across the plank in the port, behind the boards in the factory and in the car trunk in the garage.");
         private readonly CheckBox healing = Check("Boost healing items", "About a third more healing in the chests: better or extra items.");
+        private readonly CheckBox scarce = Check("Scarce ammo", "About 85% of the original game's bullets, more against tougher enemies, and a little more vodka and gasoline.");
         private readonly NumericUpDown distraction = Number(100, 1, new ImmunityRandomizer().DistractionChance);
         private readonly NumericUpDown lose = Number(100, 1, new ImmunityRandomizer().LoseChance);
         private readonly NumericUpDown extra = Number(3, 1, new ImmunityRandomizer().Extra);
@@ -72,7 +73,7 @@ namespace Gorky17Trainer
                     Row("Reinforcements", arrivals, "0-100",
                         "0 = none, 30 = small groups in 5 of 10 battles, 50 = bigger, stronger ones in 8 of 10, 100 = in all, often two groups.")),
                 bosses, Buttons(RollMonsters, BattleRandomizer.Clear), monsterState));
-            parts.Controls.Add(Group("Loot", throwables, vests, places, healing, Buttons(RollLoot, LootRandomizer.Clear), lootState));
+            parts.Controls.Add(Group("Loot", throwables, vests, places, healing, scarce, Buttons(RollLoot, LootRandomizer.Clear), lootState));
             parts.Controls.Add(Group("Immunities and armor",
                 Rows(Row("Immune to distraction", distraction, "%", "Of all monsters. Human soldiers always are, unless this is 0."),
                     Row("Immunities lost", lose, "%", "The chance for each original immunity."),
@@ -191,7 +192,7 @@ namespace Gorky17Trainer
             {
                 return new Control[]
                 {
-                    share, strength, arrivals, bosses, healing, distraction, lose, extra, armor, throwables, places, places, vests, places
+                    share, strength, arrivals, bosses, healing, distraction, lose, extra, armor, throwables, places, places, vests, places, scarce
                 };
             }
         }
@@ -199,6 +200,7 @@ namespace Gorky17Trainer
         private void SetOptions(int[] values)
         {
             Control[] options = Options;
+            scarce.Checked = false;     // older files do not have it
             for (int i = 0; i < Math.Min(options.Length, values.Length); i++)
             {
                 var box = options[i] as CheckBox;
@@ -237,7 +239,8 @@ namespace Gorky17Trainer
                 Throwables = throwables.Checked,
                 Armor = vests.Checked,
                 FixedPlaces = places.Checked,
-                Healing = healing.Checked
+                Healing = healing.Checked,
+                ScarceAmmo = scarce.Checked
             }.Run(data, profile, random);
         }
 

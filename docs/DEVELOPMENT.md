@@ -43,6 +43,7 @@ message on the error output.
 | `--randomize <seed>` | random immunities and armor |
 | `--randomize-loot <seed>` | random loot |
 | `--boost-healing` | with random loot: more healing |
+| `--scarce-ammo` | with random loot: less ammunition |
 | `--randomize-monsters <seed>` | random monsters and reinforcements |
 | `--monster-strength <0-100>`, `--reinforcements <0-100>`, `--boss-reinforcements` | with random monsters |
 | `--restore` | put the original files back |

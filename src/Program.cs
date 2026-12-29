@@ -32,7 +32,7 @@ namespace Gorky17Trainer
         {
             string game = null;
             var profile = new Profile();
-            bool restore = false, bosses = false, healing = false;
+            bool restore = false, bosses = false, healing = false, scarce = false;
             int strength = new BattleRandomizer().Strength, arrivals = new BattleRandomizer().Arrivals;
             int? seed = null, lootSeed = null, monsterSeed = null;
             try
@@ -50,6 +50,7 @@ namespace Gorky17Trainer
                     else if (args[i] == "--randomize-loot") lootSeed = Number(args[++i]);
                     else if (args[i] == "--boss-reinforcements") bosses = true;
                     else if (args[i] == "--boost-healing") healing = true;
+                    else if (args[i] == "--scarce-ammo") scarce = true;
                     else if (args[i] == "--monster-strength") strength = Level(args[++i]);
                     else if (args[i] == "--reinforcements") arrivals = Level(args[++i]);
                     else if (args[i] == "--randomize-monsters") monsterSeed = Number(args[++i]);
@@ -76,7 +77,7 @@ namespace Gorky17Trainer
                             new BattleRandomizer { Bosses = bosses, Strength = strength, Arrivals = arrivals }
                                 .Run(patcher.LoadData(), profile, new Random(monsterSeed.Value));
                         if (lootSeed != null)     // after the monsters: it has bullets for all of them
-                            new LootRandomizer { Healing = healing }.Run(patcher.LoadData(), profile, new Random(lootSeed.Value));
+                            new LootRandomizer { Healing = healing, ScarceAmmo = scarce }.Run(patcher.LoadData(), profile, new Random(lootSeed.Value));
                         patcher.Apply(profile);
                     }
                     return 0;

@@ -31,7 +31,7 @@ namespace Gorky17Trainer
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(960, 680);
-            MinimumSize = new Size(780, 610);
+            MinimumSize = new Size(780, 636);
             StartPosition = FormStartPosition.CenterScreen;
 
             var bottom = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 46, ColumnCount = 6, Padding = new Padding(6) };

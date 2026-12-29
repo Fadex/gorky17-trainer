@@ -345,7 +345,7 @@ namespace Gorky17Trainer
                     if (chest.Loose || !profile.MoreLoot.TryGetValue(slot.Ids[0], out more)) continue;
                     LootChoice now;
                     string cls = profile.Loot.TryGetValue(slot.Ids[0], out now) ? now.Class : slot.Class;
-                    if (!cls.StartsWith("ci_", StringComparison.OrdinalIgnoreCase) || more < 1 || slot.Ids.Count + more > Chest.MostItems)
+                    if (LootRandomizer.Clips.ContainsKey(cls) || cls == Loot.Nothing || more < 1 || slot.Ids.Count + more > Chest.MostItems)
                     throw new InvalidDataException("Unexpected number of items: " + slot.Ids[0]);
                     file.Text = WithMore(file.Text, name, slot.Ids[0], "xh" + code + letter, cls, more);
                 }
@@ -383,7 +383,7 @@ namespace Gorky17Trainer
             for (int i = 1; i <= more; i++)
             {
                 all.Insert(place + i, prefix + i);
-                create += "Item_New(\"" + prefix + i + "\",\"" + cls + "\");\r\n  ";
+                create += (cls.StartsWith("cw_", StringComparison.OrdinalIgnoreCase) ? "Weapon" : "Item") + "_New(\"" + prefix + i + "\",\"" + cls + "\");\r\n  ";
             }
             // The later place first, so the earlier one stays valid.
             return text.Insert(made.Index, create).Remove(list.Index, list.Length).Insert(list.Index, string.Join(",", all.ToArray()));

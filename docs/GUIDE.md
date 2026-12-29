@@ -100,6 +100,8 @@ the story needs never move. Apply before starting a new game: places already vis
   chest at the top of the ladder in the city.
 - The blaster or the ion rifle always turns up between the museum basement and the observatory, or in one of ten runs already
   before. The other one comes by the end of the city. Neither is ever in the laboratory, where only a few fights are left.
+- The nitrogen thrower counts as a 7 and the shocker as a 6 when the chests are filled. If frozen or stunned enemies lose only 1
+  turn, they count as a 5 and a 4. The boxes matter at the moment you randomise; changing them later is fine.
 - Weapons a run relies on are never in a chest marked easy to miss.
 
 ### Ammunition
@@ -128,9 +130,13 @@ the story needs never move. Apply before starting a new game: places already vis
     of the main three starts with a gun, it is one that uses bullets, because the oxygen tank in the port has to be shot.
   - **Behind the boards in the factory** lies a weapon that recharges, one with 200 damage or the rocket launcher. The
     200-damage weapons have no model of their own, so they look like a grenade there.
-  - **In the car trunk in the garage** is mostly a 200-damage weapon, sometimes a nitrogen or flame thrower, and rarely the
-    rocket launcher, ion rifle or blaster. The attracting device goes to a chest.
+  - **In the car trunk in the garage** is mostly a 200-damage weapon, sometimes a flame thrower (or nitrogen thrower, if frozen
+    enemies lose 2 turns), and rarely the rocket launcher, ion rifle or blaster. The attracting device goes to a chest.
 - **Boost healing items** (off by default): 25 to 40% more healing in each chapter. The rest of a seed's loot stays the same.
+- **Scarce ammo** (off by default, whatever the preset): about 85% of the original game's bullets, and more only when random
+  battles or **Enemy health** ask for it. Napalm and rockets are cut as much; darts are not, as they are rare already. Vodka and
+  gasoline get up to three more bottles each. The rest of a seed's loot stays the same. What the characters start with, the find
+  across the plank in the port and the rocket for the hotel door are not cut.
 
 ## Battles
 
