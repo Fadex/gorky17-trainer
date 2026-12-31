@@ -98,12 +98,26 @@ namespace Gorky17Trainer
                 for (int i = 0; i < kinds.Count; i++) after.Add(Loot.Describe(kinds[i], amounts[i]));
                 string old = string.Join(", ", before.ToArray()), current = string.Join(", ", after.ToArray());
                 int row = grid.Rows.Add(Chest.Phases[chest.Phase], chest.Where + (chest.CanMiss ? " (easy to miss)" : ""), chest.Rating, old, current);
+                grid.Rows[row].Cells[3].ToolTipText = Notes(data, new List<LootSlot>(chest.Slots).ConvertAll(s => s.Class));
+                grid.Rows[row].Cells[4].ToolTipText = Notes(data, kinds);
                 if (old == current) continue;
                 changed++;
                 grid.Rows[row].Cells[4].Style.BackColor = Color.LightYellow;
             }
             ScrollTo(grid, top);
             state.Text = changed == 0 ? "Original loot." : changed + " of " + grid.Rows.Count + " places changed.";
+        }
+
+        // The game's description of each item
+        private static string Notes(GameData data, List<string> kinds)
+        {
+            var lines = new List<string>();
+            foreach (string kind in kinds)
+            {
+                string text = data.Texts.Of(data.Class(kind)), line = AllyFeature.ItemName(kind.Substring(3, kind.Length - 5)) + ": " + text;
+                if (text != "" && !lines.Contains(line)) lines.Add(line);
+            }
+            return string.Join("\n", lines.ToArray());
         }
 
         public override void Store(Profile profile)

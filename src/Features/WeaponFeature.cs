@@ -37,6 +37,8 @@ namespace Gorky17Trainer
             new RechargeTime { File = "cw_nitrogen_thrower.s", Turns = 3, Address = 0x4BBC56, Class = 19 }
         };
 
+        public static bool Recharges(string file) { return RechargeOf(file) != null; }
+
         private static RechargeTime RechargeOf(string file)
         {
             return Array.Find(RechargeTimes, r => r.File.Equals(file, StringComparison.OrdinalIgnoreCase));

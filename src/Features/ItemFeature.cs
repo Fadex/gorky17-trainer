@@ -30,7 +30,7 @@ namespace Gorky17Trainer
             List<Entity> result = Items(data, Healing, "hp");
             foreach (Entity item in result)
             {
-                if (!IsAntidote(item)) continue;
+                if (!IsAntidote(item.File)) continue;
                 item.Values[Cures] = item.Values["hp"] > 0 ? 1 : 0;
                 item.Values.Remove("hp");
             }
@@ -44,9 +44,9 @@ namespace Gorky17Trainer
             return item.Values.TryGetValue("hp", out health) ? health : int.MaxValue;
         }
 
-        private static bool IsAntidote(Entity item)
+        public static bool IsAntidote(string file)
         {
-            return Array.Exists(Antidotes, a => a.Equals(item.File, StringComparison.OrdinalIgnoreCase));
+            return Array.Exists(Antidotes, a => a.Equals(file, StringComparison.OrdinalIgnoreCase));
         }
 
         private static List<Entity> Items(GameData data, int type, params string[] keys)
@@ -70,7 +70,7 @@ namespace Gorky17Trainer
             foreach (Entity item in Cure(data))
             {
                 int works;
-                if (!IsAntidote(item)) Set(item, "hp", profile);
+                if (!IsAntidote(item.File)) Set(item, "hp", profile);
                 else if (profile.Values.TryGetValue(Profile.Key(item.File, Cures), out works) && works != item.Values[Cures])
                     item.Script.Text = ScriptText.Set(item.Script.Text, "hp", works, "type");
             }

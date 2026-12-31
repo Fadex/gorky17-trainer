@@ -68,7 +68,7 @@ namespace Gorky17Trainer
         // High settings favour strong monsters anyway, so there the extra chances fade.
         private static readonly Dictionary<string, double> Favours = new Dictionary<string, double>
         {
-            { Harvester, 5 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 3.2 }, { "paingod", 0.75 }, { "fang", 0.55 }, { Dog, 0.33 }
+            { Harvester, 5 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 4 }, { "paingod", 0.75 }, { "rc28", 0.6 }, { "hornet", 0.7 }, { "squeaker", 2.2 }, { "fang", 0.55 }, { Dog, 0.33 }
         };
 
         private double Favour(Monster m)

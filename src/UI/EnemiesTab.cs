@@ -19,12 +19,13 @@ namespace Gorky17Trainer
                 new GridColumn { Key = "max_hp", Header = "Original HP", Kind = CellKind.Original },
                 new GridColumn { Key = "max_hp", Header = "HP", Min = 1, Max = 99999,
                     Baseline = v => Profile.Scale(v, health.Percent, health.Step) },
-                new GridColumn { Key = "armor", Header = "Armor", Kind = CellKind.Choice, Choices = Armor, Width = 80 }
+                new GridColumn { Key = "armor", Header = "Armor", Kind = CellKind.Choice, Choices = Armor, Width = 102, Icons = EnemyFeature.ArmorIcons }
             };
             for (int i = 0; i < EnemyFeature.Resistances.Length; i++)
                 columns.Add(new GridColumn
                 {
-                    Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, CanAdd = false, Width = 62
+                    Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, CanAdd = false, Width = 60,
+                    Icons = new[] { EnemyFeature.ResistanceIcons[i] }
                 });
             defences = new OverrideGrid(columns.ToArray());
 
@@ -54,6 +55,8 @@ namespace Gorky17Trainer
 
         public override void LoadData(GameData data, Profile profile)
         {
+            defences.UseIcons(data.Pictures);
+            defences.Picture = attacks.Picture = (e, room) => Bestiary.Picture(data.Pictures, EnemyFeature.Kind(e.File), room);
             defences.Load(EnemyFeature.Enemies(data), profile.Values);
             attacks.Load(EnemyFeature.Attacks(data), profile.Values);
         }

@@ -17,6 +17,7 @@ namespace Gorky17Trainer
         public bool CanAdd = true;          // editable even if the script does not set it
         public int Width = 70;
         public int Min = 0, Max = 9999;
+        public int[] Icons;                 // frames of EnemyFeature.Icons: one for a Flag, one per choice for a Choice; -1 = none
     }
 
     // One row per enemy/attack/weapon, one column per value. Edited cells are stored as
@@ -30,9 +31,16 @@ namespace Gorky17Trainer
         private readonly Dictionary<string, int> overrides = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private bool filling;
 
+        public Func<Entity, string> Note;       // for the mouse over a name
+        public Func<Entity, Size, Bitmap> Picture;      // left of the name
+        private Sprites sprites;                // for the icons, null without
+        private const int IconSize = 16;
+        private readonly float scale;
+
         public OverrideGrid(params GridColumn[] definitions)
         {
             columns = definitions;
+            using (Graphics g = CreateGraphics()) scale = g.DpiX / 96;
             Dock = DockStyle.Fill;
             AllowUserToAddRows = AllowUserToDeleteRows = AllowUserToResizeRows = false;
             RowHeadersVisible = false;
@@ -62,8 +70,81 @@ namespace Gorky17Trainer
             foreach (DataGridViewColumn column in Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
         }
 
+        // Leaves room for the icons, if the user's copy of the game has them. To be called before Load.
+        public void UseIcons(Sprites pictures)
+        {
+            sprites = pictures.Get(EnemyFeature.Icons, 2) == null ? null : pictures;
+            for (int i = 0; i < columns.Length; i++)
+            {
+                GridColumn c = columns[i];
+                DataGridViewCellStyle cells = Columns[i + 1].DefaultCellStyle, header = Columns[i + 1].HeaderCell.Style;
+                bool used = sprites != null && c.Icons != null;
+                if (c.Kind == CellKind.Choice) cells.Padding = new Padding(used ? Px(IconSize + 4) : 0, 0, 0, 0);
+                if (c.Kind != CellKind.Flag) continue;
+                cells.Alignment = used ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.MiddleCenter;
+                cells.Padding = new Padding(used ? Px(8) : 0, 0, 0, 0);
+                header.Padding = new Padding(0, used ? Px(IconSize + 2) : 0, 0, 0);
+            }
+        }
+
+        private int Px(int n) { return (int)Math.Round(n * scale); }
+
+        protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
+        {
+            base.OnCellPainting(e);
+            if (e.Handled || e.ColumnIndex < 0) return;
+            Bitmap picture = null;
+            Rectangle r = e.CellBounds, room = Rectangle.Empty;
+            GridColumn c = e.ColumnIndex == 0 ? null : columns[e.ColumnIndex - 1];
+            int size = Px(IconSize);
+            if (c == null)
+            {
+                if (e.RowIndex >= 0 && Picture != null)
+                {
+                    room = new Rectangle(r.X + Px(2), r.Y + 1, Px(PictureWidth), r.Height - 3);
+                    picture = Picture(entities[e.RowIndex], room.Size);
+                }
+            }
+            else if (sprites != null && c.Icons != null)
+            {
+                int frame = -1;
+                if (e.RowIndex < 0)
+                {
+                    if (c.Kind == CellKind.Flag) frame = c.Icons[0];
+                    room = new Rectangle(r.X, r.Y + Px(3), r.Width, size);
+                }
+                else if (c.Kind == CellKind.Flag)
+                {
+                    if (e.FormattedValue is bool && (bool)e.FormattedValue) frame = c.Icons[0];
+                    room = new Rectangle(r.X + Px(26), r.Y, size, r.Height);
+                }
+                else
+                {
+                    int i = Array.IndexOf(c.Choices, Convert.ToString(e.FormattedValue));
+                    if (i >= 0 && i < c.Icons.Length) frame = c.Icons[i];
+                    room = new Rectangle(r.X + Px(3), r.Y, size, r.Height);
+                }
+                if (frame >= 0) picture = sprites.Get(EnemyFeature.Icons, frame);
+            }
+            if (picture == null) return;
+            e.Paint(e.CellBounds, DataGridViewPaintParts.All);
+            int w = Math.Min(picture.Width, room.Width), h = Math.Min(picture.Height, room.Height);
+            if (c != null) w = h = size;
+            e.Graphics.DrawImage(picture, room.X + (room.Width - w) / 2, room.Y + (room.Height - h) / 2, w, h);
+            e.Handled = true;
+        }
+
+        private const int PictureWidth = 40, PictureRow = 36;
+
         public void Load(List<Entity> rows, Dictionary<string, int> saved)
         {
+            bool pictures = Picture != null && rows.Exists(e => Picture(e, new Size(PictureWidth, PictureRow)) != null);
+            if (Picture != null)
+            {
+                RowTemplate.Height = Px(pictures ? PictureRow : 22);
+                Columns[0].DefaultCellStyle.Padding = new Padding(pictures ? Px(PictureWidth + 4) : 0, 0, 0, 0);
+                Columns[0].Width = Px(pictures ? 160 : 140);
+            }
             CancelEdit();
             entities = rows;
             overrides.Clear();
@@ -94,6 +175,7 @@ namespace Gorky17Trainer
             {
                 Rows[r].Cells[0].Value = entities[r].Name;
                 Rows[r].Cells[0].Style.BackColor = SystemColors.Control;
+                if (Note != null) Rows[r].Cells[0].ToolTipText = Note(entities[r]);
                 for (int c = 0; c < columns.Length; c++) FillCell(r, c);
             }
             filling = false;

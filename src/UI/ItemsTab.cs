@@ -13,7 +13,8 @@ namespace Gorky17Trainer
         {
             var columns = new List<GridColumn> { new GridColumn { Key = "armor", Header = "Blocks per hit", Width = 95, Max = 99 } };
             for (int i = 0; i < EnemyFeature.Resistances.Length; i++)
-                columns.Add(new GridColumn { Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, Width = 62 });
+                columns.Add(new GridColumn { Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, Width = 62,
+                    Icons = new[] { EnemyFeature.ResistanceIcons[i] } });
             armor = new OverrideGrid(columns.ToArray());
             healing = new OverrideGrid(
                 new GridColumn { Key = "hp", Header = "Heals HP", Max = 999, CanAdd = false },
@@ -65,6 +66,8 @@ namespace Gorky17Trainer
 
         public override void LoadData(GameData data, Profile profile)
         {
+            armor.UseIcons(data.Pictures);
+            armor.Note = healing.Note = e => ItemNotes.Wrap(data.Texts.Of(e.Script));
             armor.Load(ItemFeature.Armor(data), profile.Values);
             healing.Load(ItemFeature.Cure(data), profile.Values);
         }

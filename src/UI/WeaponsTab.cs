@@ -18,6 +18,7 @@ namespace Gorky17Trainer
 
         public override void LoadData(GameData data, Profile profile)
         {
+            grid.Note = e => ItemNotes.Wrap(data.Texts.Of(e.Script));
             grid.Load(WeaponFeature.Weapons(data), profile.Values);
         }
 

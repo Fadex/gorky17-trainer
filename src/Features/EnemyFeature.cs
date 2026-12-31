@@ -33,6 +33,9 @@ namespace Gorky17Trainer
             { "prFire", "prElect", "prFreeze", "prGas", "prEnergy", "prTranq", "prDist", "prFlam" };
         public static readonly string[] ResistanceNames =
             { "Fire", "Electric", "Freeze", "Gas", "Energy", "Stun", "Distract", "Fuel" };
+        public static readonly int[] ResistanceIcons = { 2, 3, 6, 8, 5, 7, 4, -1 };     // frames of Icons; the game has none for fuel
+        public static readonly int[] ArmorIcons = { 9, 10, 11 };
+        public const string Icons = "fighterinfo.spr";
 
         private static readonly Regex OwnerLine = new Regex(
             @"^[ \t]*Owner[ \t]*=[ \t]*""([^""]*)""", RegexOptions.Multiline);
@@ -189,12 +192,10 @@ namespace Gorky17Trainer
 
         public static string EnemyName(string file)
         {
-            string n = file.Substring(3);   // drop ft_ / wp_
-            if (n.StartsWith("c_", StringComparison.OrdinalIgnoreCase)) return Features.PrettyName(n.Substring(2)) + " (soldier)";
-            // "cutterpillshort", "jetelmer_long", "guard2" -> readable variants
-            n = Regex.Replace(n, @"^(.+?)_?(short|long|left|right)$", "$1 ($2)", RegexOptions.IgnoreCase);
-            n = Regex.Replace(n, @"^(\D+)(\d)$", "$1 $2");
-            return Features.PrettyName(n);
+            return Bestiary.Name(Kind(file));
         }
+
+        // Without ft_ or wp_ and the extension
+        public static string Kind(string file) { return Path.GetFileNameWithoutExtension(file).Substring(3); }
     }
 }

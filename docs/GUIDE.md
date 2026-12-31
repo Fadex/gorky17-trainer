@@ -29,8 +29,8 @@ Higher values are for your own variants. All presets make the gas antidotes work
 without a new run is the original game with working gas antidotes.
 
 - **Enemy health** and **damage**: -90 to +500 percent, rounded to the nearest 1, 5 or 10.
-- **Stunned / frozen enemies lose 1 turn, not 2**: dart gun, shocker, stun grenade, Medusa's breath; nitrogen thrower. Your own
-  characters are stunned and frozen as long as before.
+- **Stunned / frozen enemies lose 1 turn, not 2**: tranquilizer, shocker, stun bomb, Medusa's breath; liquid nitrogen
+  thrower. Your own characters are stunned and frozen as long as before.
 - **Monsters**, **Loot**, **Immunities and armor**: **Randomise** changes only that part, **Original** undoes it. The **Loot** and
   **Battles** tabs have the same buttons.
 - **New run** randomises all three and shows its seed. The same seed with the same options and trainer version gives the same
@@ -40,7 +40,7 @@ The other tabs show the details and let you change single values.
 
 ## Enemies
 
-- Health, damage, armor and immunities of each kind. Yellow cells differ from the original or the slider; empty a number to
+- Health, damage, armor and immunities of each kind, with the game's own pictures and icons. The game has no icon for fuel. Yellow cells differ from the original or the slider; empty a number to
   follow the slider again.
 - Medusa, the Child and Lamare share their immunities with the ally of the same kind.
 - Changes apply to battles that start afterwards. A save made mid-battle keeps the old values.
@@ -61,16 +61,31 @@ With the suggested settings:
 
 ## Allies
 
-- Statistics and starting inventory of each friendly character.
+- Statistics and starting inventory of each friendly character. Choose one by the portrait.
+- **Bag** is what they start with. **-** and **+** change how many, and a click on the number lets you type it. Click something
+  under **Add** to put it in the bag; a right click takes one out.
+- A gun brings some ammunition along, and takes it away again when you remove it.
+- **Copy to the other two** gives Ovitz, Sullivan and Trantigne the same bag.
+- Any start works, even with only knives, if you choose the bags first and randomise the loot afterwards: the chests make up for
+  what is missing. The first fights are harder then.
+- Hold the mouse over an item for the game's own description, in the language of your copy, and its numbers: for a weapon the
+  damage and how much of it gets through light, medium and heavy armor, as in the game's inventory. Vests show what they protect
+  from. The Weapons, Items and Loot tabs show the descriptions as well.
+- **Weapon skills...** sets how good the character is with each weapon at the start, from 1 to 10. Level 1 does about 55% of the
+  weapon's damage and every level adds 5%. Skills keep growing with use. Most start at 1; Slavsky, MacFadden and Hutchens are
+  better with a few. The time bomb and the 200-damage weapons always do their full damage.
+- The pictures come from your copy of the game. Without its `sprite.dat` there are only names, and without `lang.dat` no descriptions.
 - Ovitz, Sullivan and Trantigne are set up when you start a new game. Others are set up when they first appear, so apply before
   reaching them.
 - **Monitors (museum)** are what you protect in the monitor battle. Only their health matters.
 
 ## Weapons
 
-- Damage and its effect on each armor class, for every weapon you can get in the game.
-- **Recharge** for the flame and nitrogen thrower, blaster, ion rifle and shocker: 1 = fires every turn, 3 = every third turn.
-- The Uzi is called "chaingun" in the game's files.
+- Damage of every weapon you can get in the game, and how many percent of it each class of armor holds off. The game's inventory
+  shows the rest: 20 here is 80% there.
+- **Recharge** for the flame and liquid nitrogen thrower, energy blaster, ion rifle and shocker: 1 = fires every turn, 3 = every
+  third turn.
+- Names are those of the English version of the game, in the other tabs too. The Uzi is called "chaingun" in the game's files.
 - A weapon already stored in a save may keep its old damage. Recharge changes reach saves too.
 
 ## Items
@@ -90,8 +105,10 @@ would hold the same item twice, it becomes one stack.
 
 ### Weapons
 
-- No duplicates beyond those of the original game: two each of dart gun, Uzi, shocker, nitrogen and flame thrower, one each of
+- No duplicates beyond those of the original game: two each of tranquilizer, Uzi, shocker, nitrogen and flame thrower, one each of
   napalm launcher, rocket launcher, blaster, shotgun and ion rifle. Melee weapons and 200-damage weapons only trade places.
+- The axe and the bat always turn up by the end of the museum. If one has to make room for ammunition or armor, it
+  comes on top of the contents of another chest.
 - Ovitz, Sullivan and Trantigne should have three pistols and three rifles between them. The chests hold one for each of them who
   starts without, in the first half of the game.
 - For each of the three who starts with another weapon, such as an Uzi, the chests hold one less of it. The rocket launcher
@@ -128,7 +145,7 @@ would hold the same item twice, it becomes one stack.
 ### Options
 
 - **Include grenades and knives**: grenades are the most common, vodka and gasoline a bit rarer, and gas grenades, stun
-  grenades, molotovs and time bombs rare. Throwing knives come on top of a chest's contents, about 50 in the whole game, up to
+  bombs, molotovs and time bombs rare. Throwing knives come on top of a chest's contents, about 42 in the whole game, up to
   the museum.
 - **Include armor**: the same three vests, two bullet proof vests and three kevlar vests in other places. The port has two to
   four pieces, and about one run in four has a kevlar vest there. At least three come before the city.
@@ -178,8 +195,8 @@ monster. Changes apply to battles that start afterwards.
 - They come as a group: two or three at once, three one after the other, or four light ones at once. A battle has at most three of a kind,
   unless the original has more (soldiers and the generator aside). The first come in turns 2 to 5.
   In the port a single Garcia may come instead. They do not come if the battle ends first.
-- They get stronger as the game goes on. Headnails and Jet Elmers (two hits per attack), Needles (their hits stun) and
-  Reverend Insects (they freeze) count as stronger than their damage says. The last ones are never sent, nor are harmless
+- They get stronger as the game goes on. Headnails and Jet Elmers (two hits per attack), Needles (their hits stun),
+  Invisibles (they poison) and Reverend Insects (they freeze) count as stronger than their damage says. The last ones are never sent, nor are harmless
   monsters that only soak up bullets.
 - Harvesters are more common than in the original game. From the museum on, one or two may come as a rare, hard group.
 - About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins in turn 7

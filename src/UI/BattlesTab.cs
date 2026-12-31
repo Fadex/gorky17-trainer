@@ -14,6 +14,8 @@ namespace Gorky17Trainer
         private readonly CheckBox show = new CheckBox();
         private readonly Label state = new Label();
 
+        private Sprites pictures;       // null if the user's copy of the game has none
+        private bool fitting;
         private Profile current = new Profile();     // only its battle settings are used
 
         // Randomises with the options of the first tab.
@@ -41,6 +43,8 @@ namespace Gorky17Trainer
             Column("Original monsters", 200);
             Column("New monsters", 240);
             grid.Columns[NewColumn].Visible = false;
+            grid.CellPainting += PaintMonsters;
+            grid.ColumnWidthChanged += (s, e) => FitRowsSoon();
 
             Controls.Add(grid);
             Controls.Add(bar);
@@ -56,60 +60,83 @@ namespace Gorky17Trainer
             current = new Profile();
             Copy(profile, current);
 
+            pictures = Bestiary.Picture(data.Pictures, "hound", MonsterStrip.Room) == null ? null : data.Pictures;
+            grid.AutoSizeRowsMode = pictures == null ? DataGridViewAutoSizeRowsMode.AllCells : DataGridViewAutoSizeRowsMode.None;
+
             int top = grid.FirstDisplayedScrollingRowIndex;
             grid.Rows.Clear();
             int changed = 0, open = 0, joined = 0;
             foreach (Battle b in Battle.All(data, BattleFeature.Monsters(data)))
             {
-                var before = new List<string>();
-                var after = new List<string>();
+                var before = new List<MonsterStrip.Kind>();
+                var after = new List<MonsterStrip.Kind>();
                 foreach (Fighter f in b.Enemies)
                 {
                     string wanted;
                     int turn;
                     if (f.Monster == null || !current.Monsters.TryGetValue(Profile.Key(b.Level, f.Id), out wanted)) wanted = f.Class;
                     if (!current.Arrivals.TryGetValue(Profile.Key(b.Level, f.Id), out turn)) turn = f.Turn;
-                    before.Add(Describe(f.Class, f.Later, f.Turn));
-                    after.Add(Describe(wanted, f.Later, turn));
+                    MonsterStrip.Add(before, f.Class, f.Later, f.Turn);
+                    MonsterStrip.Add(after, wanted, f.Later, turn);
                 }
-                var extras = new List<string>();
+                var extras = new List<MonsterStrip.Kind>();
                 foreach (Reinforcement r in current.Reinforcements)
-                    if (r.Level.Equals(b.Level, StringComparison.OrdinalIgnoreCase)) extras.Add(Describe(r.Monster, true, r.Turn));
-                after.AddRange(extras);
+                    if (r.Level.Equals(b.Level, StringComparison.OrdinalIgnoreCase)) MonsterStrip.Add(b.Story == null ? after : extras, r.Monster, true, r.Turn);
 
-                string old = Group(before), now = Group(after);
-                int row = grid.Rows.Add(b.Where, old, b.Story == null ? now
-                    : "Unchanged (" + b.Story + ")" + (extras.Count == 0 ? "" : ", joined by " + Group(extras)));
+                string old = MonsterStrip.Text(before), now = MonsterStrip.Text(after), joiners = MonsterStrip.Text(extras);
+                string story = b.Story == null ? "" : "Unchanged (" + b.Story + ")" + (extras.Count == 0 ? "" : ", joined by");
+                int row = grid.Rows.Add(b.Where, old, b.Story == null ? now : joiners == "" ? story : story + " " + joiners);
+                grid.Rows[row].Cells[1].Tag = new MonsterStrip(before, "");
+                grid.Rows[row].Cells[NewColumn].Tag = new MonsterStrip(b.Story == null ? after : extras, story);
+                if (pictures != null)
+                    foreach (int c in new[] { 1, NewColumn }) grid.Rows[row].Cells[c].ToolTipText = ItemNotes.Wrap((string)grid.Rows[row].Cells[c].Value);
                 if (b.Story == null) open++;
-                if (old == now) continue;
+                if (old == now && extras.Count == 0) continue;
                 if (b.Story == null) changed++;
                 else joined++;
                 grid.Rows[row].Cells[NewColumn].Style.BackColor = Color.LightYellow;
             }
+            if (grid.IsHandleCreated) FitRowsSoon();
             ScrollTo(grid, top);
             state.Text = changed + joined == 0 ? "Original monsters." : changed + " of " + open + " battles changed"
                 + (joined == 0 ? "." : ", " + joined + " boss or soldier fights get reinforcements.");
         }
 
-        private static string Describe(string cls, bool later, int turn)
+        // The grid allows no new row heights while it is still setting the width of its columns.
+        private void FitRowsSoon()
         {
-            string name = EnemyFeature.EnemyName("ft_" + cls + ".ss");
-            return !later ? name : turn > 0 ? name + " (from turn " + turn + ")" : name + " (later)";
+            if (fitting || pictures == null || !grid.IsHandleCreated) return;
+            fitting = true;
+            grid.BeginInvoke((Action)(() =>
+            {
+                fitting = false;
+                FitRows();
+            }));
         }
 
-        private static string Group(List<string> names)
+        // Tall enough for the pictures
+        private void FitRows()
         {
-            var parts = new List<string>();
-            foreach (string name in names)
+            if (pictures == null) return;
+            foreach (DataGridViewRow row in grid.Rows)
             {
-                if (names.IndexOf(name) != names.LastIndexOf(name))
-                {
-                    string counted = names.FindAll(n => n == name).Count + " x " + name;
-                    if (!parts.Contains(counted)) parts.Add(counted);
-                }
-                else parts.Add(name);
+                int height = TextRenderer.MeasureText((string)row.Cells[0].Value, grid.Font,
+                    new Size(Math.Max(1, grid.Columns[0].Width - 8), 0), TextFormatFlags.WordBreak).Height + 6;
+                for (int c = 1; c <= NewColumn; c++)
+                    if (grid.Columns[c].Visible) height = Math.Max(height, ((MonsterStrip)row.Cells[c].Tag).Height(grid.Columns[c].Width, grid.Font));
+                if (row.Height != height) row.Height = height;
             }
-            return string.Join(", ", parts.ToArray());
+            grid.ClearSelection();
+        }
+
+        private void PaintMonsters(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (pictures == null || e.RowIndex < 0 || e.ColumnIndex < 1) return;
+            e.Paint(e.CellBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
+            bool selected = (e.State & DataGridViewElementStates.Selected) != 0;
+            ((MonsterStrip)grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Tag).Paint(e.Graphics, e.CellBounds, pictures, grid.Font,
+                selected ? e.CellStyle.SelectionForeColor : e.CellStyle.ForeColor);
+            e.Handled = true;
         }
 
         public override void Store(Profile profile)

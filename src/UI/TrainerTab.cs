@@ -9,6 +9,9 @@ namespace Gorky17Trainer
         // Asks the main window to change the settings of all tabs.
         public event Action<Action<Profile>> Edit;
 
+        // All settings as they are now, also those of the other tabs
+        public Func<Profile> Current;
+
         protected TrainerTab(string title) : base(title)
         {
             UseVisualStyleBackColor = true;

@@ -31,6 +31,8 @@ namespace Gorky17Trainer
             @"^[ \t]*#include[ \t]+(?:classes\\)?(\w+\.ss?)\b[^\r\n]*", RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
         public readonly List<ScriptFile> Files = new List<ScriptFile>();
+        public readonly Sprites Pictures;
+        public readonly ItemTexts Texts;
         public readonly GameExe Exe;                                    // code changes, for what scripts cannot do
         public readonly OpenGorkyExe OpenGorky;                         // the same for OpenGorky; null if it is not used
         public readonly List<string> ClassNames = new List<string>();   // every file name under classes\
@@ -40,6 +42,8 @@ namespace Gorky17Trainer
 
         private GameData(string gameDir)
         {
+            Pictures = new Sprites(gameDir);
+            Texts = new ItemTexts(gameDir);
             Exe = new GameExe(gameDir);
             string openGorky = GameFolders.OpenGorky(gameDir);
             if (openGorky != null && File.Exists(openGorky)) OpenGorky = new OpenGorkyExe(openGorky);

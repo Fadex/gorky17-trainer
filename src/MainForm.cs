@@ -74,7 +74,11 @@ namespace Gorky17Trainer
                 setup, new EnemiesTab(setup.Health, setup.Damage), new AlliesTab(), new WeaponsTab(), items,
                 new LootTab(setup), new BattlesTab(setup)
             };
-            foreach (TrainerTab page in pages) page.Edit += EditProfile;
+            foreach (TrainerTab page in pages)
+            {
+                page.Edit += EditProfile;
+                page.Current = Collect;
+            }
             tabs.Dock = DockStyle.Fill;
             tabs.TabPages.AddRange(pages);
 

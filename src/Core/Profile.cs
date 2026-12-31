@@ -36,9 +36,11 @@ namespace Gorky17Trainer
 
         // Individual values of enemies, attacks and weapons: "<script file>|<key>".
         public readonly Dictionary<string, int> Values = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        // Keys are "<ally file>|<stat>" and "<ally file>|<item class>".
+        // Keys are "<ally file>|<stat>", "<ally file>|<item class>" and "<ally file>|<number of the weapon's name>".
         public readonly Dictionary<string, int> Stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, int> Items = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        public readonly Dictionary<string, int> Skills = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         // Changed chest items, by the item's id.
         public readonly Dictionary<string, LootChoice> Loot = new Dictionary<string, LootChoice>(StringComparer.OrdinalIgnoreCase);
@@ -81,7 +83,7 @@ namespace Gorky17Trainer
             get
             {
                 return HealthPercent == 0 && DamagePercent == 0 && !ShortStun && !ShortFreeze
-                    && Values.Count == 0 && Stats.Count == 0 && Items.Count == 0
+                    && Values.Count == 0 && Stats.Count == 0 && Items.Count == 0 && Skills.Count == 0
                     && Loot.Count == 0 && ExtraLoot.Count == 0 && MoreLoot.Count == 0
                     && Monsters.Count == 0 && Arrivals.Count == 0 && Reinforcements.Count == 0;
             }
@@ -96,6 +98,7 @@ namespace Gorky17Trainer
             foreach (var p in Values) yield return "set|" + p.Key + "|" + p.Value;
             foreach (var p in Stats) yield return "stat|" + p.Key + "|" + p.Value;
             foreach (var p in Items) yield return "item|" + p.Key + "|" + p.Value;
+            foreach (var p in Skills) yield return "skill|" + p.Key + "|" + p.Value;
             foreach (var p in Loot) yield return "loot|" + p.Key + "|" + p.Value.Class + "|" + p.Value.Count;
             foreach (var p in ExtraLoot) yield return "extraloot|" + p.Key + "|" + p.Value.Class + "|" + p.Value.Count;
             foreach (var p in MoreLoot) yield return "moreloot|" + p.Key + "|" + p.Value;
@@ -117,6 +120,7 @@ namespace Gorky17Trainer
             else if (p[0] == "set") Values[Key(p[1], p[2])] = Number(p[3]);
             else if (p[0] == "stat") Stats[Key(p[1], p[2])] = Number(p[3]);
             else if (p[0] == "item") Items[Key(p[1], p[2])] = Number(p[3]);
+            else if (p[0] == "skill") Skills[Key(p[1], p[2])] = Number(p[3]);
             else if (p[0] == "loot") Loot[p[1]] = new LootChoice(p[2], Number(p[3]));
             else if (p[0] == "extraloot") ExtraLoot[Key(p[1], p[2])] = new LootChoice(p[3], Number(p[4]));
             else if (p[0] == "moreloot") MoreLoot[p[1]] = Number(p[2]);

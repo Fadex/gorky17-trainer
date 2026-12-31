@@ -28,12 +28,26 @@ namespace Gorky17Trainer
 
         public const string Freezer = "reverendinsect";
 
-        // What an attack is worth in damage. The headnail and the jet elmer strike twice, the needle's victims are stunned and those of the
-        // reverend insect frozen.
-        private double Bite { get { return Name == "headnail" || Name == "jetelmer" ? 2 * Damage : Name == "needle" ? Damage + 15 : Name == Freezer ? Damage + 10 : Damage; } }
+        // What an attack is worth in damage, on top of the plain number
+        private double Bite
+        {
+            get
+            {
+                switch (Name)
+                {
+                    case "headnail": case "jetelmer": return 2 * Damage;    // strike twice
+                    case "invisible": return 2 * Damage;                    // poisons, and is hard to keep track of
+                    case "garcia": return 0.75 * Damage;                    // half of the time it hits from close by, for half
+                    case "needle": return Damage + 15;                      // stuns
+                    case Freezer: return Damage + 10;                       // freezes
+                    default: return Damage;
+                }
+            }
+        }
 
-        // Rough strength: toughness times bite, and more for those that need not come close.
-        public double Power { get { return Math.Sqrt(Health * (Bite + 10.0)) * (Ranged ? 1.2 : 1); } }
+        // Rough strength: toughness times bite, and more for those that need not come close. Health far beyond the bite
+        // does not count, as it takes time but does no harm.
+        public double Power { get { return Math.Sqrt(Math.Min(Health, 5 * Bite) * (Bite + 10.0)) * (Ranged ? 1.2 : 1); } }
         public string Title { get { return EnemyFeature.EnemyName("ft_" + Name + ".ss"); } }
     }
 

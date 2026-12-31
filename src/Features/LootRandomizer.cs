@@ -34,9 +34,10 @@ namespace Gorky17Trainer
     // - All of this follows what the main three start with: ammunition is for the guns they carry, more of a kind
     //   the more of them carry it, and bullets missing from their bags are made up for in the port.
     // - If the battles have more to shoot at than usual, or enemies more health than usual, there are more bullets as well.
-    // - Throwing knives come on top, in chests with room for one more stack: about 50 in all with those among the
+    // - Throwing knives come on top, in chests with room for one more stack: about 42 in all with those among the
     //   other throwables. They start in the first chest, as the characters have to learn to throw them, and end
     //   with the museum, when they are no longer worth a turn.
+    // - The axe and the baseball bat are always there by the end of the museum, on top in another chest if need be.
     // - Armor: the same eight pieces, but some trade places with a stack in a better or earlier chest. The best go to the
     //   best chests. One kevlar vest may turn up in the port now and then, the others from the museum on. Everyone gets
     //   something before the city, and the one from the laboratory mostly comes sooner.
@@ -121,7 +122,7 @@ namespace Gorky17Trainer
         private const string Rifle = "ca_riffleammo.s", Pistol = "ca_pistolammo.s", Shells = "ca_shotgun_ammo.s";
 
         // Damage of one round of the ordinary guns, to compare amounts of different ammunition.
-        private static readonly Dictionary<string, int> Bullets = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly Dictionary<string, int> Bullets = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             { "ca_pistolammo.s", 15 }, { Rifle, 25 }, { "ca_chaingun_ammo.s", 25 }, { "ca_shotgun_ammo.s", 30 }
         };
@@ -243,6 +244,7 @@ namespace Gorky17Trainer
                 if (!Roll()) continue;
                 if (ScarceAmmo) CutAmmo();
                 Clear(profile);
+                AddMelee(profile);
                 foreach (Chest chest in chests)
                     foreach (Slot slot in slots[chest])
                     {
@@ -290,14 +292,36 @@ namespace Gorky17Trainer
             prizeUntil = early ? AfterSewers - 1 : ChapterEnd[1];
         }
 
+        private static readonly string[] SaveAmmo = { "cw_axe.s", "cw_baseball.s" };
+
+        // The axe and the baseball bat save ammunition, so every run has both by the end of the museum. One that had to make
+        // room for ammunition or armor, or that was moved further, comes on top in a chest with room for one more stack.
+        private void AddMelee(Profile profile)
+        {
+            foreach (string weapon in SaveAmmo)
+            {
+                bool there = false;
+                foreach (Chest chest in chests)
+                    foreach (Slot slot in slots[chest].FindAll(s => Same(s.Class, weapon)))
+                        if (chest.Phase <= ChapterEnd[1]) there = true;
+                        else { slot.Class = Loot.Nothing; slot.Count = 0; }
+                if (there) continue;
+                // The first chest with room keeps it for the knives.
+                Chest to = Weighted(chests.ToArray(), c => c.Loose || c.CanMiss || c.Phase == 1 || c.Phase > ChapterEnd[1] || c.Stacks >= Chest.MostStacks
+                    || profile.ExtraLoot.ContainsKey(Profile.Key(c.Level, c.FileName)) ? 0 : Chapter(c.Phase) == 0 ? 2 : 1);
+                if (to != null) profile.ExtraLoot[Profile.Key(to.Level, to.FileName)] = new LootChoice(weapon, 1);
+            }
+        }
+
         private const int KnivesUntil = 7;      // phase: the museum with the old ship
 
-        private const int KnifeChests = 6;      // besides the first one
+        private const int KnifeChests = 4;      // besides the first one
 
         private void AddKnives(Profile profile)
         {
             int left = KnifeChests;
-            foreach (Chest chest in Shuffled(chests.FindAll(c => c.Stacks < Chest.MostStacks && c.Phase <= KnivesUntil)))
+            foreach (Chest chest in Shuffled(chests.FindAll(c => c.Stacks < Chest.MostStacks && c.Phase <= KnivesUntil
+                && !profile.ExtraLoot.ContainsKey(Profile.Key(c.Level, c.FileName)))))
             {
                 bool first = chest.Phase == 1;
                 if (first || left-- > 0)
