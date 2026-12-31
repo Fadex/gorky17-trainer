@@ -101,6 +101,10 @@ would hold the same item twice, it becomes one stack.
   chest at the top of the ladder in the city.
 - The blaster or the ion rifle always turns up between the museum basement and the observatory, or in one of ten runs already
   before. The other one comes by the end of the city. Neither is ever in the laboratory, where only a few fights are left.
+- The nitrogen thrower is mostly a late find, as in the original: in about four of ten runs it is already in the port. The
+  shocker is there in about eight of ten and the flame thrower in more than that; otherwise the flame thrower mostly lies in
+  the sewers or the museum basement. The safe and the blocked tunnel in the port may hold a plainer weapon and make up for it
+  with armor or good grenades.
 - The nitrogen thrower counts as a 7 and the shocker as a 6 when the chests are filled. If frozen or stunned enemies lose only 1
   turn, they count as a 5 and a 4. The boxes matter at the moment you randomise; changing them later is fine.
 - Weapons a run relies on are never in a chest marked easy to miss.
@@ -171,9 +175,13 @@ monster. Changes apply to battles that start afterwards.
 
 ### Reinforcements
 
-- They come as a group: two or three at once, three one after the other, or four light ones at once. The first come in turns 2 to 5.
+- They come as a group: two or three at once, three one after the other, or four light ones at once. A battle has at most three of a kind,
+  unless the original has more (soldiers and the generator aside). The first come in turns 2 to 5.
   In the port a single Garcia may come instead. They do not come if the battle ends first.
-- They get stronger as the game goes on. Harmless monsters that only soak up bullets are never sent.
+- They get stronger as the game goes on. Headnails and Jet Elmers (two hits per attack), Needles (their hits stun) and
+  Reverend Insects (they freeze) count as stronger than their damage says. The last ones are never sent, nor are harmless
+  monsters that only soak up bullets.
+- Harvesters are more common than in the original game. From the museum on, one or two may come as a rare, hard group.
 - About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins in turn 7
   to 9.
 - The battle with the Invisibles at the **generator in the laboratory** always gets more of them with **Reinforcements** above 0,

@@ -26,10 +26,14 @@ namespace Gorky17Trainer
     // - The invisible monster is the most feared one, whatever its health and damage say. It is never replaced. From the
     //   museum on it may take another's place (one per battle) or come in groups of two or three. Before that, a single
     //   one may turn up late in a battle that drags on.
+    // - Some are picked more or less often than their strength alone would have it (see Favours), so none is everywhere
+    //   and none disappears.
+    // - The harvester is rare in the original game, so it is a favourite here: it takes the place of others more often, and
+    //   from the museum on one or two may come as rare, hard reinforcements.
     // - The one battle against invisible ones only gets more of those, early and many (see Haunt), on top of the rest.
     internal sealed class BattleRandomizer
     {
-        private const string Unseen = "invisible", Dog = "hound", Sphinx = "sphinx", Garcia = "garcia";
+        private const string Unseen = "invisible", Dog = "hound", Sphinx = "sphinx", Garcia = "garcia", Harvester = "harvester";
 
         public int Share = 100;         // percent of monsters that may be replaced
         public int Strength = 30;       // of the replacements, 0 to 100; 50 = each like the original one, 30 = as strong in all
@@ -42,7 +46,9 @@ namespace Gorky17Trainer
         private const int HeroDistance = 4;
         private const double Crowded = 1.2;     // makes up for ordinary battles that have no room for a group
         private const double LurkChance = 0.24; // for a late invisible one in an early battle, likewise
+        private const int MostAlike = 3;        // of a kind in one battle, unless the original has more; soldiers do not count
         private const int MostUnseen = 3;       // in one battle, but for the one of their own
+        private const double Harvest = 0.11;    // of the groups from the museum on
         private const double Haunting = 9;      // more of them there with Arrivals at 30, which makes 14
         private const double Most = 1.10, Least = 0.92;     // health of a chapter's ordinary monsters
 
@@ -57,6 +63,41 @@ namespace Gorky17Trainer
         private double Force { get { return Math.Max(0, Math.Min(1, (Arrivals - 30) / 20.0)); } }
         // 0 to 1: how far reinforcements go beyond the middle setting
         private double Flood { get { return Math.Max(0, Arrivals / 50.0 - 1); } }
+
+        // How much likelier some are to be picked than their strength alone would make them, to keep the mix varied.
+        // High settings favour strong monsters anyway, so there the extra chances fade.
+        private static readonly Dictionary<string, double> Favours = new Dictionary<string, double>
+        {
+            { Harvester, 5 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 3.2 }, { "paingod", 0.75 }, { "fang", 0.55 }, { Dog, 0.33 }
+        };
+
+        private double Favour(Monster m)
+        {
+            double favour;
+            if (!Favours.TryGetValue(m.Name, out favour)) return 1;
+            return favour <= 1 ? favour : Math.Pow(favour, Math.Max(0, Math.Min(1, 1 - (Strength - 30) / 40.0)));
+        }
+
+        // Whether this battle may have so many of a kind
+        private static bool Fits(Battle b, Monster m, int count)
+        {
+            return count <= MostAlike || count <= b.Enemies.FindAll(e => string.Equals(e.Class, m.Name, StringComparison.OrdinalIgnoreCase)).Count;
+        }
+
+        private static int Of(Dictionary<Monster, int> used, Monster m)
+        {
+            int n;
+            used.TryGetValue(m, out n);
+            return n;
+        }
+
+        // Counts those that always stay as they are.
+        private void CountFixed(Battle b, Dictionary<Monster, int> used)
+        {
+            Monster m;
+            foreach (Fighter f in b.Enemies)
+                if (f.Monster == null && f.Class != null && troops.TryGetValue(f.Class, out m)) Count(used, m);
+        }
 
         private Random random;
         private Dictionary<string, Monster> troops;
@@ -169,6 +210,7 @@ namespace Gorky17Trainer
                 // Nothing fits: these stay as they are.
                 plan = new Plan { Battle = b };
                 used.Clear();
+                CountFixed(b, used);
                 foreach (Fighter f in cast)
                 {
                     plan.Cast[f] = f.Monster;
@@ -194,6 +236,7 @@ namespace Gorky17Trainer
         {
             var plan = new Plan { Battle = b };
             used.Clear();
+            CountFixed(b, used);
             if (cast.Count == 0) return plan;
             double before = 0, after = 0, aim = 0, more = Math.Exp(0.4 * Tougher);
             foreach (Fighter f in cast)
@@ -213,6 +256,8 @@ namespace Gorky17Trainer
                 after += now.Power;
                 aim += stays ? f.Monster.Power : f.Monster.Power * (100 - Share) / 100 + power * Share / 100;
             }
+            foreach (var u in used)
+                if (!Fits(b, u.Key, u.Value)) return null;
             double health = plan.After / (double)plan.Before, strength = after / aim;
             return health < 0.8 * Math.Min(1, more) || health > 1.25 * Math.Max(1, more * more) || strength < 0.85 || strength > 1.2 ? null : plan;
         }
@@ -233,12 +278,14 @@ namespace Gorky17Trainer
         // The port and the sewers
         private static bool Early(Battle b) { return b.Chapter < 3; }
 
-        // Whether a monster makes a good reinforcement here. Hounds are quick, and early on a sphinx is a threat too.
-        private static bool Welcome(Battle b, Monster m) { return m.Menacing || m.Name == Dog || (m.Name == Sphinx && Early(b)); }
+        // Whether a monster makes a good reinforcement here. The reverend insect is nasty enough where it stands.
+        // Hounds are quick, and early on a sphinx is a threat too.
+        private static bool Welcome(Battle b, Monster m) { return (m.Menacing && m.Name != Monster.Freezer) || m.Name == Dog || (m.Name == Sphinx && Early(b)); }
 
         // How a group arrives: two or three at once, three one after the other, four light ones at once, or two or
-        // three invisible ones at once. The lurker is a single invisible one that comes late, the loner a Garcia in the port.
-        private enum Shape { None, Pair, Trio, Relay, Swarm, Unseen, Lurker, Loner }
+        // three invisible ones at once. The lurker is a single invisible one that comes late, the loner a Garcia in the port,
+        // the reapers are one or two harvesters.
+        private enum Shape { None, Pair, Trio, Relay, Swarm, Unseen, Lurker, Loner, Reapers }
 
         private Shape RollShape(Battle b)
         {
@@ -247,6 +294,7 @@ namespace Gorky17Trainer
             if (b.Soldiers != null) return n < pair ? Shape.Pair : random.Next(2) == 0 ? Shape.Trio : Shape.Relay;
             if (b.Chapter == 1 && !b.Boss && random.NextDouble() < (0.6 - 0.3 * Force) * (1 - Flood)) return Shape.Loner;
             if (!Early(b) && random.NextDouble() < 0.15 + 0.07 * Force) return Shape.Unseen;
+            if (!Early(b) && random.NextDouble() < Harvest) return Shape.Reapers;
             if (n < pair) return Shape.Pair;
             return random.NextDouble() < 0.35 - 0.15 * b.Progress ? Shape.Swarm : random.Next(2) == 0 ? Shape.Relay : Shape.Trio;
         }
@@ -265,10 +313,10 @@ namespace Gorky17Trainer
             return Draw(m =>
             {
                 double off = Math.Log(m.Power / power);
-                if (m.Name == Unseen || !Welcome(b, m) || (light && m.Health > 50) || Math.Abs(off) > (light ? 0.3 : 0.45)) return 0;
+                if (m.Name == Unseen || !Welcome(b, m) || !Fits(b, m, Of(used, m) + 1) || (light && m.Health > 50) || Math.Abs(off) > (light ? 0.3 : 0.45)) return 0;
                 int n;
                 used.TryGetValue(m, out n);
-                return Math.Exp(-off * off / 0.06) * Math.Pow(0.5, n);
+                return Math.Exp(-off * off / 0.06) * Math.Pow(0.5, n) * Math.Min(1, Favour(m));
             });
         }
 
@@ -276,6 +324,7 @@ namespace Gorky17Trainer
         {
             Battle b = plan.Battle;
             int size = shape == Shape.Lurker || shape == Shape.Loner ? 1 : shape == Shape.Swarm ? 4 : shape == Shape.Pair ? 2
+                : shape == Shape.Reapers ? random.Next(1, 3)
                 : shape == Shape.Unseen ? (random.NextDouble() < 0.3 + 0.4 * Force ? 3 : 2) : 3;
             if ((shape == Shape.Pair || shape == Shape.Trio || shape == Shape.Relay) && random.NextDouble() < 0.35 * Force + 0.35 * Flood) size++;
             if (size > (b.Soldiers != null ? MaxSoldiers : MaxEnemies + (int)Math.Round(Force + 2 * Flood)) - b.Enemies.Count - plan.Extra.Count) return false;
@@ -291,8 +340,10 @@ namespace Gorky17Trainer
             bool alike = shape == Shape.Swarm || random.Next(2) == 0;
             for (int i = 0; i < size; i++)
             {
-                Monster m = b.Soldiers != null ? troops[b.Soldiers] : shape == Shape.Loner ? troops[Garcia]
-                    : unseen ?? (alike && i > 0 ? wave[0] : PickNew(b, shape == Shape.Swarm, used));
+                Monster like = alike && i > 0 && Fits(b, wave[0], Of(used, wave[0]) + 1) ? wave[0] : null;
+                Monster m = b.Soldiers != null ? troops[b.Soldiers] : shape == Shape.Loner ? troops[Garcia] : shape == Shape.Reapers ? troops[Harvester]
+                    : unseen ?? like ?? PickNew(b, shape == Shape.Swarm, used);
+                if (m == null || (!m.Soldier && !Fits(b, m, Of(used, m) + 1))) return false;
                 Count(used, m);
                 wave.Add(m);
             }
@@ -368,7 +419,7 @@ namespace Gorky17Trainer
                     if (unseen) off *= 1 - Tougher;             // stronger than it looks
                     else if (m != original && !Welcome(b, m)) off += (off < 0 ? -1 : 1) * 0.5 * Tougher;    // and these are weaker
                 }
-                return Math.Exp(-off * off / 0.08) * Math.Pow(0.5, n) * (m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
+                return Math.Exp(-off * off / 0.08) * Math.Pow(0.5, n) * Favour(m) * (m.Name == Harvester ? 1 : m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
             }) ?? original;
         }
 

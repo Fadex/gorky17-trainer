@@ -24,10 +24,16 @@ namespace Gorky17Trainer
         public bool Ranged { get { return Array.IndexOf(Shooters, Name) >= 0; } }
 
         // Worth fearing when it joins a battle, unlike one that only soaks up bullets.
-        public bool Menacing { get { return Ranged || (Damage >= 15 && Damage * 4 >= Health); } }
+        public bool Menacing { get { return Ranged || (Bite >= 15 && Bite * 4 >= Health); } }
+
+        public const string Freezer = "reverendinsect";
+
+        // What an attack is worth in damage. The headnail and the jet elmer strike twice, the needle's victims are stunned and those of the
+        // reverend insect frozen.
+        private double Bite { get { return Name == "headnail" || Name == "jetelmer" ? 2 * Damage : Name == "needle" ? Damage + 15 : Name == Freezer ? Damage + 10 : Damage; } }
 
         // Rough strength: toughness times bite, and more for those that need not come close.
-        public double Power { get { return Math.Sqrt(Health * (Damage + 10.0)) * (Ranged ? 1.2 : 1); } }
+        public double Power { get { return Math.Sqrt(Health * (Bite + 10.0)) * (Ranged ? 1.2 : 1); } }
         public string Title { get { return EnemyFeature.EnemyName("ft_" + Name + ".ss"); } }
     }
 

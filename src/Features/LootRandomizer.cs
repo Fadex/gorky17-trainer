@@ -88,6 +88,10 @@ namespace Gorky17Trainer
         private const double ShotgunStays = 0.2, IonStays = 0.2, DeviceStays = 0.2;
         private const double SuperBehindBoards = 0.25, SuperInTrunk = 0.8, SuperInLab = 0.75;
         private const double PrizeIsIon = 0.6, PrizeEarly = 0.1;
+        // Not in the port. The nitrogen thrower comes late in the original game.
+        private const double NitrogenLate = 0.6, FlameLate = 0.17, ShockerLate = 0.2;
+        private const double FlameNext = 0.8;   // then it mostly lies in the sewers or the museum basement
+        private const int FlameUntil = 6;       // phase: the museum. Everyone needs one by then, with very few exceptions
         private const int ShotgunPhase = 2;     // Ovitz finds it, with 12 shells, in the plank scene in the port
 
         // Rounds in one standard item.
@@ -110,7 +114,7 @@ namespace Gorky17Trainer
         };
         private const string PistolGun = "cw_pistol.s", RifleGun = "cw_riffle.s", ShotgunGun = "cw_shotgun.s";
         private const string IonGun = "cw_ion_rifle.s", BlasterGun = "cw_blaster.s", DeviceGun = "cw_actracting_device.s";
-        private const string ShockerGun = "cw_shocker.s", NitrogenGun = "cw_nitrogen_thrower.s";
+        private const string FlameGun = "cw_flame_thrower.s", ShockerGun = "cw_shocker.s", NitrogenGun = "cw_nitrogen_thrower.s";
         private const double ShortShocker = 4, ShortNitrogen = 5;       // their worth if enemies lose only one turn
         private const string LabBlaster = "05l_blaster";    // the original one
         private const int SidearmsUntil = 7;    // phase: the museum with the old ship, about half of the game
@@ -194,6 +198,8 @@ namespace Gorky17Trainer
         private string prize;           // the blaster or ion rifle, whichever comes by the middle of the game
         private int prizeFrom, prizeUntil;      // phases
         private bool shotgunStays, ionStays, deviceStays;    // this time, although they may move
+        private bool flameNext;
+        private readonly HashSet<string> late = new HashSet<string>(StringComparer.OrdinalIgnoreCase);  // weapons the port does not have
         private bool shortStun, shortFreeze;
         private List<string> startAmmo;
         private Dictionary<string, int> startGuns, startRounds;     // by ammunition: what the main three have now
@@ -227,6 +233,11 @@ namespace Gorky17Trainer
             ionStays = bag.Exists(g => g.Class == IonGun) && random.NextDouble() < IonStays;
             deviceStays = bag.Exists(g => g.Class == DeviceGun) && random.NextDouble() < DeviceStays;
             ChoosePrize();
+            late.Clear();
+            if (random.NextDouble() < NitrogenLate) late.Add(NitrogenGun);
+            if (random.NextDouble() < ShockerLate) late.Add(ShockerGun);
+            if (random.NextDouble() < FlameLate && late.Count < 2) late.Add(FlameGun);     // the port should have one of them
+            flameNext = late.Contains(FlameGun) && random.NextDouble() < FlameNext;
             for (int attempt = 0; attempt < 5000; attempt++)
             {
                 if (!Roll()) continue;
@@ -448,7 +459,14 @@ namespace Gorky17Trainer
         // The usefulness a chest's weapon should have.
         private static double Target(Chest chest)
         {
+            if (IsTreasure(chest)) return 6.5;      // its other contents make up for a plainer weapon
             return Math.Min(Chapter(chest.Phase) == ChapterEnd.Length - 1 ? 4 : 8, chest.Rating);     // too late for the good ones
+        }
+
+        // The safe and the blocked tunnel in the port, which take some effort to open
+        private static bool IsTreasure(Chest chest)
+        {
+            return chest.CanMiss && !chest.Loose && chest.Rating >= 8;
         }
 
         private bool Roll()
@@ -459,6 +477,7 @@ namespace Gorky17Trainer
             MoveWeapons();
             if (Armor && !RollArmor()) return false;
             if (!MakeRoom()) return false;
+            if (flameNext && !MoveRoom()) return false;
             LateSuper();
             HideSuperInTrunk();
             HideSuper();
@@ -842,6 +861,22 @@ namespace Gorky17Trainer
             }
         }
 
+        // The chests of the sewers and the museum basement have no weapons. One gets a place for the flame thrower, and a plain
+        // chest in the port gets ammunition instead.
+        private bool MoveRoom()
+        {
+            Chest from = Weighted(chests.ToArray(), c => Chapter(c.Phase) == 0 && slots[c].Exists(s => s.Kind == Kind.Gun && !Stays(s)) ? Math.Exp(-0.6 * c.Rating) : 0);
+            Predicate<Slot> room = s => s.Kind == Kind.Ammo && s.Source.Ids.Count == 1;
+            Chest to = Weighted(chests.ToArray(), c => !IsNext(c) || c.CanMiss || slots[c].Exists(s => s.Kind == Kind.Gun) || !slots[c].Exists(room) ? 0
+                : 1.0 / slots[c].FindAll(s => s.Kind == Kind.Ammo).Count * (c.Phase == 4 ? 3 : 1));     // one chest in the sewers, two in the basement
+            if (from == null || to == null) return false;
+            slots[from].Find(s => s.Kind == Kind.Gun && !Stays(s)).Kind = Kind.Ammo;
+            Random(slots[to].FindAll(room)).Kind = Kind.Gun;
+            return true;
+        }
+
+        private static bool IsNext(Chest chest) { return chest.Phase == 4 || chest.Phase == 5; }
+
         // Turns stacks of ammunition into places for the weapons that come on top of the usual number, in chests
         // that keep or get another stack for the ammunition. If there are fewer weapons than usual, ammunition takes
         // their place, mostly in the poorer chests.
@@ -920,6 +955,18 @@ namespace Gorky17Trainer
         {
             double cost = 0;
             bool unarmed = !startAmmo.Exists(Bullets.ContainsKey);
+            if (Of(carriers, FlameGun) == 0)
+            {
+                bool early = false, next = false;
+                for (int i = 0; i < places.Count; i++)
+                {
+                    if (guns[i].Class != FlameGun) continue;
+                    early |= places[i].Chest.Phase <= FlameUntil;
+                    next |= IsNext(places[i].Chest);
+                }
+                if (!early) cost += 9;
+                if (flameNext && !next) cost += 9;
+            }
             for (int i = 0; i < places.Count; i++)
             {
                 if (unarmed && places[i].Chest.Scene && (guns[i].Ammo == null || !Bullets.ContainsKey(guns[i].Ammo))) cost += Impossible;
@@ -945,6 +992,12 @@ namespace Gorky17Trainer
                 if (guns[i].Sure && places[i].Chest.CanMiss) cost += Impossible;
                 if (IsDoorKey(places[i].Slot) && !Among(Heavy, guns[i].Class)) cost += Impossible;
                 double off = Worth(guns[i]) - Target(places[i].Chest);
+                if (late.Contains(guns[i].Class))
+                {
+                    if (Chapter(phase) == 0) cost += 9;
+                    if (Chapter(phase) == 1) off = Math.Min(0, off);        // welcome in the museum, although its chests are plain
+                }
+                if (guns[i].Class == ShotgunGun && IsTreasure(places[i].Chest)) cost -= 0.8;    // a great find there
                 cost += off * off / 6 + guns[i].Hurry * phase;
                 for (int j = 0; j < i; j++)     // two of a kind should not come soon after each other
                 {
@@ -1160,13 +1213,16 @@ namespace Gorky17Trainer
                 Slot slot = place.Value;
                 int items = slot.Source.Ids.Count;
                 bool rich = slots[chest].Exists(s => s.Kind == Kind.Super || (s.Kind == Kind.Gun && Worth(dealt[s]) > chest.Rating + 2));
+                // Good ones make up for a plainer weapon.
+                bool treat = IsTreasure(chest) && !slots[chest].Exists(s => s.Kind == Kind.Gun && Worth(dealt[s]) >= 7);
                 slot.Class = Weighted(Thrown, t =>
                 {
-                    if (chest.Phase < t.From || chest.Phase > t.Until) return 0;
-                    if (items > t.Most && !Same(t.Class, slot.Source.Class)) return 0;
+                    bool special = treat && t.Strong && t.From <= 3;
+                    if ((chest.Phase < t.From && !special) || chest.Phase > t.Until) return 0;
+                    if (items > t.Most + (special ? 1 : 0) && !Same(t.Class, slot.Source.Class)) return 0;
                     if (slots[chest].Exists(s => Same(s.Class, t.Class))) return 0;     // no two stacks of the same
                     // Rarer once there are many, so that no run has far more than usual. Knives take the big stacks.
-                    return t.Usual * Math.Exp(-2 * Of(given, t.Class) / t.Usual) * (t.Strong && rich ? 0.2 : 1) * (t.Most == 8 && items > 4 ? 6 : 1);
+                    return t.Usual * Math.Exp(-2 * Of(given, t.Class) / t.Usual) * (special ? 4 : t.Strong && rich ? 0.2 : 1) * (t.Most == 8 && items > 4 ? 6 : 1);
                 }).Class;
                 Add(given, slot.Class, items);
             }
