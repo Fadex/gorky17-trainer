@@ -411,12 +411,16 @@ namespace Gorky17Trainer
             }
         }
 
+        private const double FullWaves = 0.3, LaterWaves = 0.55;
+
         // Health of everybody the heroes have to fight, compared with the original game, for each chapter
-        // (port, sewers and museum, city, laboratory).
+        // (port, sewers and museum, city, laboratory). Some battles end before all waves have come, the more so the more there
+        // are: what reinforcements add beyond 30% of the original health counts for about half.
         public static double[] HealthRatios(GameData data, Profile profile)
         {
             var before = new double[4];
             var after = new double[4];
+            var waves = new double[4];
             Dictionary<string, Monster> monsters = Monsters(data);
             foreach (Battle b in Battle.All(data, monsters))
             {
@@ -429,9 +433,13 @@ namespace Gorky17Trainer
                         ? Find(monsters, now).Health : f.Health;
                 }
                 foreach (Reinforcement r in profile.Reinforcements)
-                    if (r.Level.Equals(b.Level, StringComparison.OrdinalIgnoreCase)) after[chapter] += Find(monsters, r.Monster).Health;
+                    if (r.Level.Equals(b.Level, StringComparison.OrdinalIgnoreCase)) waves[chapter] += Find(monsters, r.Monster).Health;
             }
-            for (int i = 0; i < before.Length; i++) after[i] /= before[i];
+            for (int i = 0; i < before.Length; i++)
+            {
+                double full = Math.Min(waves[i], before[i] * FullWaves);
+                after[i] = (after[i] + full + (waves[i] - full) * LaterWaves) / before[i];
+            }
             return after;
         }
 

@@ -28,8 +28,8 @@ namespace Gorky17Trainer
     // - A weapon that needs ammunition always has some in the same chest. Next to one that needs none there is none.
     // - Ammunition only appears for weapons found in an earlier part of the game or in the same chest.
     // - Every such weapon gets more ammunition in each later chapter, and never waits long for it.
-    // - Bullets are common: each chapter has more firepower than the original game in ammunition for the ordinary
-    //   guns, and at least three quarters of its rifle rounds. Napalm, rockets and darts are scarce: one stack of each per
+    // - Bullets are common: each chapter has about the firepower of the original game in ammunition for the ordinary
+    //   guns, and about two thirds of its rifle rounds or more. Napalm, rockets and darts are scarce: one stack of each per
     //   chapter, besides the one that comes with the weapon. The earlier the weapon, the more there is in all.
     // - All of this follows what the main three start with: ammunition is for the guns they carry, more of a kind
     //   the more of them carry it, and bullets missing from their bags are made up for in the port.
@@ -121,8 +121,8 @@ namespace Gorky17Trainer
         {
             { "ca_pistolammo.s", 15 }, { Rifle, 25 }, { "ca_chaingun_ammo.s", 25 }, { "ca_shotgun_ammo.s", 30 }
         };
-        private const double BulletShare = 1.1;     // of the original firepower, in every chapter
-        private const double RifleShare = 0.75;      // of the original rifle rounds, in every chapter
+        private const double BulletShare = 1.1;     // of the original firepower, in every chapter, before BalanceBullets
+        private const double RifleShare = 0.75;      // of the original rifle rounds, in every chapter, before BalanceBullets
         private const double EarlyShare = 0.7;      // of the original firepower, at any moment of the game
 
         private static readonly string[] Melee = { "cw_axe.s", "cw_baseball.s", "cw_crowbar.s" };
@@ -569,7 +569,7 @@ namespace Gorky17Trainer
             }
 
             if (!EnoughBullets() || !EnoughScarce()) return false;
-            if (!BalanceShells()) return false;
+            if (!BalanceBullets()) return false;
             RollOthers();
             return true;
         }
@@ -654,85 +654,123 @@ namespace Gorky17Trainer
             return cost;
         }
 
-        private const double ShellShare = 1.1;      // of the original shells, in the whole game
+        private const double BulletsKept = 0.88;    // of the firepower the run was rolled with
+        private const double ShellShare = 1.1;      // of the original shells, in the whole game; more against tougher enemies
         private const double MostShellGrowth = 1.5; // of a stack, if the shotgun comes late and there are few
 
-        // Brings the shells of the whole run close to the wanted number, with more if more of the main three start with a
-        // shotgun. Where a chapter then has too few bullets, the other kinds make up for it. Ovitz keeps his in the plank scene.
-        private bool BalanceShells()
+        // Settles how many bullets each stack has. The shells of the whole run come close to the wanted number, with more if
+        // more of the main three start with a shotgun. The other kinds give the rest of what each chapter should have.
+        // Ovitz keeps all in the plank scene, where he fights alone.
+        private bool BalanceBullets()
         {
-            double wanted = 0, have = 0;
+            double[] original = new double[ChapterEnd.Length], rifles = new double[ChapterEnd.Length];     // firepower
+            double wanted = 0, have = 0, scene = 0;
             foreach (Chest chest in chests)
                 foreach (Slot slot in slots[chest])
                 {
                     int items = slot.Source.Ids.Count;
-                    if (Same(slot.Source.Class, Shells)) wanted += Rounds(Shells, slot.Source.Count) * items * ShellShare * Users(Shells, startGuns);
+                    double power = Firepower(slot.Source.Class, slot.Source.Count, items);
+                    original[Chapter(chest.Phase)] += power;
+                    if (Same(slot.Source.Class, Rifle)) rifles[Chapter(chest.Phase)] += power;
+                    if (Same(slot.Source.Class, Shells)) wanted += Rounds(Shells, slot.Source.Count) * items;
                     if (!Same(slot.Class, Shells)) continue;
-                    if (chest.Scene) wanted -= Rounds(Shells, slot.Count) * items;
+                    if (chest.Scene) scene += Rounds(Shells, slot.Count) * items;
                     else have += Rounds(Shells, slot.Count) * items;
                 }
-            if (have == 0) return true;
-            double share = Math.Max(0, Math.Min(MostShellGrowth, wanted / have)), rest = 0;
+            double usual = 0, now = 0;
+            for (int i = 0; i < original.Length; i++)
+            {
+                usual += original[i] * BulletShare;
+                now += original[i] * Math.Max(BulletShare, health[i]);
+            }
+            wanted *= ShellShare * Users(Shells, startGuns) * now / usual;
+            double shellShare = have == 0 ? 1 : Math.Max(0, Math.Min(MostShellGrowth, (wanted - scene) / have));
 
             // Its own random numbers, so the rest of a seed's run does not depend on this.
-            Random usual = random;
+            Random before = random;
             random = new Random((int)have);
             try
             {
+                double rest = 0;
                 for (int chapter = 0; chapter < ChapterEnd.Length; chapter++)
                 {
+                    double goal = BulletGoal(chapter, original[chapter]) * BulletsKept;
                     var bullets = new List<Slot>();
-                    double before = 0, original = 0;
                     foreach (Chest chest in chests.FindAll(c => Chapter(c.Phase) == chapter))
-                        foreach (Slot slot in slots[chest])
-                        {
-                            int items = slot.Source.Ids.Count;
-                            original += Firepower(slot.Source.Class, slot.Source.Count, items);
-                            before += Firepower(slot.Class, slot.Count, items);
-                            if (Bullets.ContainsKey(slot.Class) && !(chest.Scene && Same(slot.Class, Shells))) bullets.Add(slot);
-                        }
-                    foreach (Slot slot in bullets.FindAll(s => Same(s.Class, Shells)))
                     {
-                        int items = slot.Source.Ids.Count;
-                        double rounds = Rounds(Shells, slot.Count) * items * share + rest;
-                        slot.Count = Math.Max(2, (int)Math.Round(rounds / items));
-                        rest = rounds - slot.Count * items;
+                        List<Slot> here = slots[chest].FindAll(s => Bullets.ContainsKey(s.Class));
+                        if (chest.Scene) goal -= Sum(here);
+                        else bullets.AddRange(here);
                     }
-                    double goal = Math.Min(before, BulletGoal(chapter, original)), now = 0;
-                    foreach (Chest chest in chests.FindAll(c => Chapter(c.Phase) == chapter && c.Scene))
-                        foreach (Slot slot in slots[chest])
-                            if (!bullets.Contains(slot)) now += Firepower(slot.Class, slot.Count, slot.Source.Ids.Count);
-                    double room = Math.Max(1, health[chapter] / 1.4);
-                    if (!Raise(bullets.FindAll(s => !Same(s.Class, Shells)), goal - now - Sum(bullets.FindAll(s => Same(s.Class, Shells))), room)
-                        && !Raise(bullets, goal - now, room)) return false;
+                    List<Slot> shells = bullets.FindAll(s => Same(s.Class, Shells)), others = bullets.FindAll(s => !Same(s.Class, Shells));
+                    Scale(shells, shellShare, 2, ref rest);
+                    double left = goal - Sum(shells), room = Math.Max(1, health[chapter] / 1.4);
+                    if (Sum(others) > left)
+                    {
+                        // Rifles are what the main three mostly shoot with, so their rounds are cut last.
+                        List<Slot> rifle = others.FindAll(s => Same(s.Class, Rifle));
+                        double part = 0, share = Math.Max(LeastKept, left / Sum(others));
+                        Scale(rifle, Math.Min(1, Math.Max(share, RifleShare * BulletsKept * rifles[chapter] / Math.Max(1, Sum(rifle)))), 2, ref part);
+                        others.RemoveAll(rifle.Contains);
+                        share = Math.Min(1, Math.Max(LeastKept, (left - Sum(rifle)) / Math.Max(1, Sum(others))));
+                        foreach (string kind in Bullets.Keys)
+                        {
+                            part = 0;
+                            Scale(others.FindAll(s => Same(s.Class, kind)), share, 2, ref part);
+                        }
+                        // Rounding may take too much from stacks of several items.
+                        if (Sum(bullets) < goal * 0.99) Raise(bullets.FindAll(s => !Same(s.Class, Shells)), left, room);
+                    }
+                    else if (!Raise(others, left, room) && !Raise(bullets, goal, room)) return false;
                 }
             }
             finally
             {
-                random = usual;
+                random = before;
             }
-            return EnoughEarly();
+            return EnoughEarly(EarlyShare * BulletsKept);
         }
 
-        private const double ScarceShare = 0.72;    // of the usual rounds: about 85% of the original firepower
+        private const double LeastKept = 0.6;       // of any kind but shells
 
-        // Takes its share from every stack, at least one round is left. What rounding gives or takes is made up for in the
-        // next stack of the kind. Ovitz keeps all in the plank scene, where he fights alone, and the rocket for the hotel
-        // door is not touched. Darts are rarer than in the original anyway. Comes last, so the rest of a run is the same with and without it.
+        // What rounding gives or takes ("rest") is made up for in the next stack.
+        private static void Scale(List<Slot> stacks, double share, int least, ref double rest)
+        {
+            foreach (Slot slot in stacks)
+            {
+                int items = slot.Source.Ids.Count;
+                double rounds = Rounds(slot.Class, slot.Count) * items * share + rest;
+                slot.Count = Math.Max(least, (int)Math.Round(rounds / items));
+                rest = rounds - slot.Count * items;
+            }
+        }
+
+        private const double ScarceBullets = 0.75, ScarceHeavy = 0.72;      // of the usual rounds
+        private const double ScarceLeast = 0.8;     // of the original firepower in the whole game; below that it gets too hard
+
+        // Takes its share from every stack, at least one round is left. Ovitz keeps all in the plank scene, and the rocket for
+        // the hotel door is not touched. Darts are rarer than in the original anyway. Comes last, so the rest of a run is the
+        // same with and without it.
         private void CutAmmo()
         {
-            var owed = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            double original = 0, all = 0, scene = 0;
+            foreach (Chest chest in chests)
+                foreach (Slot slot in slots[chest])
+                {
+                    double power = Firepower(slot.Class, slot.Count, slot.Source.Ids.Count);
+                    original += Firepower(slot.Source.Class, slot.Source.Count, slot.Source.Ids.Count);
+                    all += power;
+                    if (chest.Scene) scene += power;
+                }
+            double bullets = Math.Min(1, Math.Max(ScarceBullets, (original * ScarceLeast - scene) / (all - scene)));
+            var stacks = new List<Slot>();
             for (int phase = 1; phase < Chest.Phases.Length; phase++)
-                foreach (Chest chest in chests.FindAll(c => c.Phase == phase && !c.Scene))
-                    foreach (Slot slot in slots[chest].FindAll(s => s.Kind == Kind.Ammo && !Same(s.Class, "ca_darts.s")))
-                    {
-                        int items = slot.Source.Ids.Count;
-                        double wanted, rest;
-                        owed.TryGetValue(slot.Class, out rest);
-                        wanted = Rounds(slot.Class, slot.Count) * items * ScarceShare + rest;
-                        slot.Count = Math.Max(1, (int)Math.Round(wanted / items));
-                        owed[slot.Class] = wanted - slot.Count * items;
-                    }
+                foreach (Chest chest in chests.FindAll(c => c.Phase == phase && !c.Scene)) stacks.AddRange(slots[chest].FindAll(s => s.Kind == Kind.Ammo));
+            foreach (string kind in Clips.Keys)
+            {
+                double rest = 0;
+                if (!Same(kind, "ca_darts.s")) Scale(stacks.FindAll(s => Same(s.Class, kind)), Bullets.ContainsKey(kind) ? bullets : ScarceHeavy, 1, ref rest);
+            }
         }
 
         private string SceneAmmo()
@@ -1025,7 +1063,7 @@ namespace Gorky17Trainer
                 if (!Raise(bullets, BulletGoal(chapter, all), Math.Max(1, health[chapter] / 1.4))) return false;
             }
 
-            return EnoughEarly();
+            return EnoughEarly(EarlyShare);
         }
 
         // The firepower a chapter should have
@@ -1034,7 +1072,7 @@ namespace Gorky17Trainer
             return original * Math.Max(BulletShare, health[chapter]) + (chapter == 0 ? missingBullets : 0);
         }
 
-        private bool EnoughEarly()
+        private bool EnoughEarly(double share)
         {
             double before = 0, after = 0;
             for (int phase = 1; phase < Chest.Phases.Length; phase++)
@@ -1045,7 +1083,7 @@ namespace Gorky17Trainer
                         before += Firepower(slot.Source.Class, slot.Source.Count, slot.Source.Ids.Count);
                         after += Firepower(slot.Class, slot.Count, slot.Source.Ids.Count);
                     }
-                if (after < EarlyShare * before) return false;
+                if (after < share * before) return false;
             }
             return true;
         }

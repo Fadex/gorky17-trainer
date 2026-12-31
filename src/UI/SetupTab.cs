@@ -40,7 +40,7 @@ namespace Gorky17Trainer
         private readonly CheckBox places = Check("Include fixed places",
             "Guns that do not lie in a chest: across the plank in the port, behind the boards in the factory and in the car trunk in the garage.");
         private readonly CheckBox healing = Check("Boost healing items", "About a third more healing in the chests: better or extra items.");
-        private readonly CheckBox scarce = Check("Scarce ammo", "About 85% of the original game's bullets, more against tougher enemies, and a little more vodka and gasoline.");
+        private readonly CheckBox scarce = Check("Scarce ammo", "About a quarter fewer bullets, and a little more vodka and gasoline.");
         private readonly NumericUpDown distraction = Number(100, 1, new ImmunityRandomizer().DistractionChance);
         private readonly NumericUpDown lose = Number(100, 1, new ImmunityRandomizer().LoseChance);
         private readonly NumericUpDown extra = Number(3, 1, new ImmunityRandomizer().Extra);

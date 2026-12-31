@@ -109,10 +109,12 @@ the story needs never move. Apply before starting a new game: places already vis
 - A weapon that uses ammunition always has some in the same chest. A chest with one that recharges has none.
 - Ammunition only appears for weapons from an earlier part of the game or the same chest. Bullets may also come shortly before
   their gun, if both are in the same part (see **When** on the Loot tab).
-- Bullets add up to at least 110% of the original firepower in every chapter, with at least 75% of the original rifle rounds.
-  They grow with tougher random battles and with **Enemy health** above 30%. **New run** takes care of the order; otherwise
-  randomise the monsters before the loot.
-- Shotgun ammunition adds up to about 110% of the original game, or less if the shotgun turns up late.
+- Bullets add up to about 97% of the original firepower in every chapter, with about two thirds of the original rifle rounds
+  or more, before anything makes it tougher. They grow with random battles and with **Enemy health** above 30%: with the
+  suggested settings it is about 105%. **New run** takes care of the order; otherwise randomise the monsters before the loot.
+  Beyond a point, reinforcements count for about half, as some battles end before the last ones come.
+- Shotgun ammunition adds up to about 110% of the original game and grows in the same way. There is less if the shotgun turns
+  up late, and more if more of the main three start with one.
 - Napalm, rockets and darts are scarce: a stack with the weapon, then one per later chapter. The earlier the weapon turns up,
   the more there is.
 - Ammunition follows what Ovitz, Sullivan and Trantigne start with, so set that on the Allies tab before randomising. Bullets
@@ -133,10 +135,10 @@ the story needs never move. Apply before starting a new game: places already vis
   - **In the car trunk in the garage** is mostly a 200-damage weapon, sometimes a flame thrower (or nitrogen thrower, if frozen
     enemies lose 2 turns), and rarely the rocket launcher, ion rifle or blaster. The attracting device goes to a chest.
 - **Boost healing items** (off by default): 25 to 40% more healing in each chapter. The rest of a seed's loot stays the same.
-- **Scarce ammo** (off by default, whatever the preset): about 85% of the original game's bullets, and more only when random
-  battles or **Enemy health** ask for it. Napalm and rockets are cut as much; darts are not, as they are rare already. Vodka and
-  gasoline get up to three more bottles each. The rest of a seed's loot stays the same. What the characters start with, the find
-  across the plank in the port and the rocket for the hotel door are not cut.
+- **Scarce ammo** (off by default, whatever the preset): about a quarter fewer bullets, but still about 80% of the original game's.
+  Napalm and rockets are cut as much; darts are not, as they are rare already. Vodka and gasoline get up to three more bottles
+  each. The rest of a seed's loot stays the same. What the characters start with, the find across the plank in the port and the
+  rocket for the hotel door are not cut.
 
 ## Battles
 
