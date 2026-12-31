@@ -70,19 +70,32 @@ namespace Gorky17Trainer
             foreach (Chest chest in Chest.All(data))
             {
                 var before = new List<string>();
-                var after = new List<string>();
+                var kinds = new List<string>();     // the new ones; the game gets one stack of each
+                var amounts = new List<int>();
+                Action<string, int> add = (cls, amount) =>
+                {
+                    int i = kinds.FindIndex(k => k.Equals(cls, StringComparison.OrdinalIgnoreCase));
+                    if (i < 0)
+                    {
+                        kinds.Add(cls);
+                        amounts.Add(amount);
+                    }
+                    else amounts[i] += amount;
+                };
                 foreach (LootSlot slot in chest.Slots)
                 {
                     LootChoice now;
                     if (!choices.TryGetValue(slot.Ids[0], out now)) now = new LootChoice(slot.Class, slot.Count);
-                    before.Add(Loot.Describe(slot, slot.Class, slot.Count));
+                    before.Add(Loot.Describe(slot.Class, Loot.Amount(slot, slot.Class, slot.Count)));
                     int added;
                     more.TryGetValue(slot.Ids[0], out added);
-                    if (now.Class != Loot.Nothing) after.Add(Loot.Describe(slot, now.Class, now.Count, added));
+                    if (now.Class != Loot.Nothing) add(now.Class, Loot.Amount(slot, now.Class, now.Count, added));
                 }
                 LootChoice extra;
                 if (extras.TryGetValue(Profile.Key(chest.Level, chest.FileName), out extra))
-                    after.Add(extra.Count + " x " + AllyFeature.ItemName(extra.Class.Substring(3, extra.Class.Length - 5)));
+                    add(extra.Class, extra.Count);
+                var after = new List<string>();
+                for (int i = 0; i < kinds.Count; i++) after.Add(Loot.Describe(kinds[i], amounts[i]));
                 string old = string.Join(", ", before.ToArray()), current = string.Join(", ", after.ToArray());
                 int row = grid.Rows.Add(Chest.Phases[chest.Phase], chest.Where + (chest.CanMiss ? " (easy to miss)" : ""), chest.Rating, old, current);
                 if (old == current) continue;

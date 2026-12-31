@@ -33,6 +33,8 @@ namespace Gorky17Trainer
 
         // The most any original chest has. More might not fit its window.
         public const int MostStacks = 4, MostItems = 8;
+        public const int MostMerged = 13;       // items of one stack the chest window has room for
+        public const int LongestList = 159;     // of the names in one stack, in the original game
 
         public static readonly string[] Phases =
         {
@@ -289,13 +291,18 @@ namespace Gorky17Trainer
         }
 
         // "Uzi ammo x12", "3 x Grenade"
-        public static string Describe(LootSlot slot, string cls, int count, int more = 0)
+        public static string Describe(string cls, int amount)
         {
             string name = AllyFeature.ItemName(cls.Substring(3, cls.Length - 5));
+            if (LootRandomizer.Clips.ContainsKey(cls)) return name + " x" + amount;
+            return amount > 1 ? amount + " x " + name : name;
+        }
+
+        // Rounds of ammunition, otherwise items
+        public static int Amount(LootSlot slot, string cls, int count, int more = 0)
+        {
             int clip;
-            if (LootRandomizer.Clips.TryGetValue(cls, out clip)) return name + " x" + (count == 0 ? clip : count) * slot.Ids.Count;
-            int items = slot.Ids.Count + more;
-            return items > 1 ? items + " x " + name : name;
+            return LootRandomizer.Clips.TryGetValue(cls, out clip) ? (count == 0 ? clip : count) * slot.Ids.Count : slot.Ids.Count + more;
         }
     }
 
@@ -351,10 +358,14 @@ namespace Gorky17Trainer
                 }
                 if (gone.Count > 0) file.Text = Without(file.Text, name, gone);
                 LootChoice extra;
-                if (!profile.ExtraLoot.TryGetValue(Profile.Key(chest.Level, chest.FileName), out extra)) continue;
+                if (!profile.ExtraLoot.TryGetValue(Profile.Key(chest.Level, chest.FileName), out extra))
+                {
+                    if (!chest.Loose) file.Text = Merged(file.Text, name);
+                    continue;
+                }
                 if (data.Class(extra.Class) == null || !extra.Class.StartsWith("cw_", StringComparison.OrdinalIgnoreCase)
                     || extra.Count < 1 || extra.Count > Chest.MostItems) throw new InvalidDataException("Unexpected extra item: " + extra.Class);
-                file.Text = WithStack(file.Text, name, "xt" + code, extra);
+                file.Text = Merged(WithStack(file.Text, name, "xt" + code, extra), name);
             }
             if (otherLauncher != null) OpenDoorWith(data, otherLauncher);
         }
@@ -389,8 +400,52 @@ namespace Gorky17Trainer
             return text.Insert(made.Index, create).Remove(list.Index, list.Length).Insert(list.Index, string.Join(",", all.ToArray()));
         }
 
+        // Puts two stacks of the same kind together, as the original game never has any. The game shows one number for a
+        // stack: all rounds of ammunition, otherwise the items.
+        private static string Merged(string text, string chest)
+        {
+            var kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match m in Loot.NewCall.Matches(Loot.Blank(text))) kinds[m.Groups["id"].Value] = m.Groups["cls"].Value;
+            var stacks = new List<string>();
+            var stackKinds = new List<string>();
+            bool merged = false;
+            foreach (Match m in StackList.Matches(Loot.Blank(text)))
+            {
+                string ids = m.Groups["ids"].Value, kind = null;
+                foreach (string id in ids.Split(','))       // items the story hands out are created elsewhere
+                    if (kind == null && !kinds.TryGetValue(id.Trim(), out kind)) break;
+                int same = kind == null ? -1 : stackKinds.FindIndex(k => kind.Equals(k, StringComparison.OrdinalIgnoreCase));
+                if (same >= 0)
+                {
+                    string both = stacks[same].TrimEnd(',', ' ') + "," + ids;
+                    if (both.Length <= Chest.LongestList && both.Split(',').Length <= Chest.MostMerged)
+                    {
+                        stacks[same] = both;
+                        merged = true;
+                        continue;
+                    }
+                }
+                stacks.Add(ids);
+                stackKinds.Add(kind);
+            }
+            return merged ? WithStacks(text, chest, stacks, new List<string>()) : text;
+        }
+
         // Takes items out: no longer created or listed. Stacks after an emptied one move up.
         private static string Without(string text, string chest, List<string> gone)
+        {
+            var left = new List<string>();
+            foreach (Match m in StackList.Matches(Loot.Blank(text)))
+            {
+                string ids = string.Join(",", Array.FindAll(m.Groups["ids"].Value.Split(','),
+                    id => !gone.Exists(g => g.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase))));
+                if (ids.Length > 0) left.Add(ids);
+            }
+            return WithStacks(text, chest, left, gone);
+        }
+
+        // Lists these stacks, as many as before or fewer, and no longer creates the items that are gone.
+        private static string WithStacks(string text, string chest, List<string> left, List<string> gone)
         {
             Predicate<string> isGone = id => gone.Exists(g => g.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
             string plain = Loot.Blank(text);
@@ -398,14 +453,9 @@ namespace Gorky17Trainer
             Match count = Regex.Match(plain, @"\bcnt_itm\s*=\s*(\d+)\s*;");
             if (lists.Count == 0 || !count.Success || count.Groups[1].Value != lists.Count.ToString(CultureInfo.InvariantCulture))
                 throw new InvalidDataException("Unexpected chest script: " + chest);
-            var left = new List<string>();
             for (int i = 0; i < lists.Count; i++)
-            {
                 if (lists[i].Groups[1].Value != (i + 1).ToString(CultureInfo.InvariantCulture))
                     throw new InvalidDataException("Unexpected chest script: " + chest);
-                string ids = string.Join(",", Array.FindAll(lists[i].Groups["ids"].Value.Split(','), id => !isGone(id)));
-                if (ids.Length > 0) left.Add(ids);
-            }
             if (left.Count == 0) throw new InvalidDataException("Nothing left in the chest: " + chest);
 
             // start -> length and new text; applied from the end, so earlier positions stay valid

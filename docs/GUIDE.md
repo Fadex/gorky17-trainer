@@ -85,7 +85,8 @@ The tab lists all 42 chests and three guns that lie elsewhere, in story order, w
 Order and value are estimates. 10 is kept for chests with a 200-damage weapon (missile, lightning strike, energy beam).
 
 Random loot changes weapons, ammunition and, if you want, throwables and armor. Better chests tend to get better things. Items
-the story needs never move. Apply before starting a new game: places already visited in a save keep their loot.
+the story needs never move. Apply before starting a new game: places already visited in a save keep their loot. If a chest
+would hold the same item twice, it becomes one stack.
 
 ### Weapons
 
