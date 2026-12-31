@@ -63,6 +63,21 @@ namespace Gorky17Trainer
             return result;
         }
 
+        // Whether the program file sets the original recharge times at these addresses, moved by "shift".
+        public static bool HasRechargeTimes(byte[] exe, int shift)
+        {
+            foreach (RechargeTime r in RechargeTimes)
+            {
+                var code = new List<byte> { 0xC7, 0x81, 0xB4, 0x1A, 0x00, 0x00 };   // mov dword [ecx+1AB4h], turns / ret
+                code.AddRange(BitConverter.GetBytes(r.Turns));
+                code.Add(0xC3);
+                int at = r.Address + shift - 6;
+                if (at < 0 || at + code.Count > exe.Length) return false;
+                for (int i = 0; i < code.Count; i++) if (exe[at + i] != code[i]) return false;
+            }
+            return true;
+        }
+
         public void Apply(GameData data, Profile profile)
         {
             foreach (Entity weapon in Weapons(data))

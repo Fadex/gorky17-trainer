@@ -55,46 +55,81 @@ namespace Gorky17Trainer
         }
     }
 
-    // A build of the game. All have the same code in the places the trainer changes, but at other addresses.
+    // Where a build of the game has the code and variables the trainer changes. There are several builds (GOG has sold two,
+    // Steam comes with two more) and people change single bytes for other reasons, so the places are found by their code.
+    // Nothing is assumed: each has to be there exactly once and exactly as expected.
     internal sealed class ExeVersion
     {
-        public string Hash;         // SHA-256 of the original file
         public int Stun, Freeze;    // code that sets the turns lost
         public int EnemyPhase;      // variable: not 0 while the enemies move
-        public int ClassShift;      // how far the weapons' recharge times are from those in the GOG version
+        public int ClassShift;      // how far the weapons' recharge times are from those in the current GOG version
         public int ImmunityFill;    // the routine that fills the immunity table when the game starts
         public int ImmunityTable;
         public int AfterLoad;       // the jump after the table was read from a save
 
-        public static readonly ExeVersion[] All =
+        public const int ImageBase = 0x400000;      // in the code section, file offset = address - image base
+        public const int FillSize = 0x1862;
+        private const int CodeEnd = 0x107000, UsualFill = 0x4C91C0;
+        private const string FillHash = "06C1D27A544A74F7B717CCBD3E4E37F7AC8BAA5C15C5CC5A26F5D1AA468F396D";    // SHA-256
+
+        // ?? = any byte, here always part of an address
+        private const string StunCode = "0F 84 6B FF FF FF 8B 3D ?? ?? ?? ?? 8B 86 B0 48 02 00 33 D2 3B FB 0F 95 C2 83 C2 02 "
+            + "89 96 F4 48 02 00 DB 00 8B 86 F0 48 02 00 89 AE 10 46 02 00";
+        private const string FreezeCode = "0F 84 CB 00 00 00 8B 86 B0 48 02 00 89 9E DC 48 02 00 89 9E EC 48 02 00 C7 86 64 32 00 00 64 00 00 00 "
+            + "8B 0D ?? ?? ?? ?? 33 D2 3B CB 5F 0F 95 C2 83 C2 02 89 96 E0 48 02 00 DB 00 89 AE 10 46 02 00";
+        private const string FillCall = "B9 ?? ?? ?? ?? E9 06 00 00 00 90 90 90 90 90 90 8B C1 53 33 C9 55 89 88 60 09 00 00";
+        private const string LoadCode = "68 64 09 00 00 68 ?? ?? ?? ?? 8D 4C 24 18 E8 ?? ?? ?? ?? E9 26 FF FF FF";
+
+        // null if this is not the game's program file, or one with other code in these places
+        public static ExeVersion Find(byte[] exe)
         {
-            new ExeVersion      // GOG, October 1999
+            if (!IsLaidOutAsUsual(exe)) return null;
+            int stun = Only(exe, StunCode), freeze = Only(exe, FreezeCode), fill = Only(exe, FillCall), load = Only(exe, LoadCode);
+            if (stun < 0 || freeze < 0 || fill < 0 || load < 0) return null;
+            var v = new ExeVersion
             {
-                Hash = "1438DBD1CB0DA4BBE086F71446CFD92064BA1628238F519810E72227BE0749DD",
-                Stun = 0x490359, Freeze = 0x4901F9, EnemyPhase = 0x6C4E88, ClassShift = 0,
-                ImmunityFill = 0x4C91C0, ImmunityTable = 0x6D2070, AfterLoad = 0x472647
-            },
-            new ExeVersion      // Steam, a week older; also in versions\alternative2
+                Stun = ImageBase + stun + 6, Freeze = ImageBase + freeze + 6, EnemyPhase = BitConverter.ToInt32(exe, stun + 8),
+                ImmunityFill = ImageBase + fill + 16, ImmunityTable = BitConverter.ToInt32(exe, fill + 1), AfterLoad = ImageBase + load + 19
+            };
+            v.ClassShift = v.ImmunityFill - UsualFill;
+            if (BitConverter.ToInt32(exe, freeze + 36) != v.EnemyPhase || BitConverter.ToInt32(exe, load + 6) != v.ImmunityTable) return null;
+            using (SHA256 sha = SHA256.Create())
+                if (BitConverter.ToString(sha.ComputeHash(exe, fill + 16, FillSize)).Replace("-", "") != FillHash) return null;
+            return WeaponFeature.HasRechargeTimes(exe, v.ClassShift - ImageBase) ? v : null;
+        }
+
+        // The code section starts at the same place in the file and in memory.
+        private static bool IsLaidOutAsUsual(byte[] exe)
+        {
+            if (exe.Length < CodeEnd || exe[0] != 'M' || exe[1] != 'Z') return false;
+            int pe = BitConverter.ToInt32(exe, 0x3C);
+            if (pe < 0 || pe > 0x800 || BitConverter.ToInt32(exe, pe) != 0x4550) return false;
+            int section = pe + 24 + BitConverter.ToUInt16(exe, pe + 20);
+            return section < 0xF00 && BitConverter.ToInt32(exe, pe + 52) == ImageBase
+                && BitConverter.ToInt32(exe, section + 12) == 0x1000 && BitConverter.ToInt32(exe, section + 20) == 0x1000;
+        }
+
+        // Where the code is in the file, or -1 if it is missing or there more than once
+        private static int Only(byte[] exe, string code)
+        {
+            int[] wanted = Array.ConvertAll(code.Split(' '), b => b == "??" ? -1 : int.Parse(b, NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+            int found = -1;
+            for (int at = 0x1000; at <= CodeEnd - wanted.Length; at++)
             {
-                Hash = "E046D71071CAA614D7050BF91138F4CA976CD0E817325981F5DB7284D2CB6240",
-                Stun = 0x490259, Freeze = 0x4900F9, EnemyPhase = 0x62ED98, ClassShift = -0x1A0,
-                ImmunityFill = 0x4C9020, ImmunityTable = 0x63BF80, AfterLoad = 0x472537
-            },
-            new ExeVersion      // Steam, versions\alternative1, March 2000
-            {
-                Hash = "F9513805B6DEFA123260067AAF8C629A238B4934226A10C1CC856965B55952CF",
-                Stun = 0x490389, Freeze = 0x490229, EnemyPhase = 0x6C4E88, ClassShift = 0x30,
-                ImmunityFill = 0x4C91F0, ImmunityTable = 0x6D2070, AfterLoad = 0x472647
+                int i = 0;
+                while (i < wanted.Length && (wanted[i] < 0 || wanted[i] == exe[at + i])) i++;
+                if (i < wanted.Length) continue;
+                if (found >= 0) return -1;
+                found = at;
             }
-        };
+            return found;
+        }
     }
 
     // Collects code changes by address and turns them into patches of the game's program file.
     internal sealed class GameExe
     {
         public const string FileName = "gorky17.exe";
-
-        private const int ImageBase = 0x400000;     // in the code section, file offset = address - image base
 
         private readonly SortedDictionary<int, byte[]> writes = new SortedDictionary<int, byte[]>();
         private readonly string path;
@@ -113,21 +148,25 @@ namespace Gorky17Trainer
             {
                 if (version != null) return version;
                 original = File.Exists(path) ? File.ReadAllBytes(path) : new byte[0];
-                using (SHA256 sha = SHA256.Create())
-                {
-                    string hash = BitConverter.ToString(sha.ComputeHash(original)).Replace("-", "");
-                    version = Array.Find(ExeVersion.All, v => v.Hash == hash);
-                }
+                version = ExeVersion.Find(original);
                 if (version == null)
-                    throw new InvalidDataException("This gorky17.exe is not a GOG or Steam version the trainer knows.\n"
-                        + "Shorter stun or freeze, immunities, lowered armor and weapon recharge cannot be used with it. Nothing was applied.");
+                    throw new InvalidDataException("The trainer does not recognise this gorky17.exe. Another program may have changed it.\n"
+                        + "Repair or verify the game in GOG or Steam, then try again. Nothing was applied.\n\n"
+                        + "If that does not help, please report this:\n" + Describe(original));
                 return version;
             }
         }
 
+        // Tells builds apart in a report
+        private static string Describe(byte[] exe)
+        {
+            using (SHA256 sha = SHA256.Create())
+                return exe.Length.ToString(CultureInfo.InvariantCulture) + " bytes, " + BitConverter.ToString(sha.ComputeHash(exe), 0, 8).Replace("-", "");
+        }
+
         public void Write(int address, byte[] code)
         {
-            writes.Add(address - ImageBase, code);
+            writes.Add(address - ExeVersion.ImageBase, code);
         }
 
         public List<ExePatch> Patches()

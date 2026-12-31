@@ -83,7 +83,7 @@ namespace Gorky17Trainer
     {
         // The routine that fills the table when the game starts. It is 6 KB of single assignments,
         // so a copy loop, the new table and the savegame fix below all fit in its place.
-        private const int FillSize = 0x1862, MergeAt = 0x20, TableAt = 0x100;
+        private const int MergeAt = 0x20, TableAt = 0x100;
 
         // Loading a save replaces the table with the save's copy; this jump follows that.
         private const int LoadContinue = -0xD5;     // where the loader goes on, from AfterLoad
@@ -95,7 +95,7 @@ namespace Gorky17Trainer
         {
             byte[] table = BuildTable(profile);
             if (table == null) return;
-            if (TableAt + table.Length > FillSize) throw new InvalidOperationException("Immunity table does not fit.");
+            if (TableAt + table.Length > ExeVersion.FillSize) throw new InvalidOperationException("Immunity table does not fit.");
             var code = new byte[TableAt + table.Length];
             ExeVersion exe = data.Exe.Version;
             Put(code, 0, FillCode(exe));
