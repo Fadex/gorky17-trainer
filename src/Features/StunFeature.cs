@@ -42,6 +42,8 @@ namespace Gorky17Trainer
         {
             if (profile.ShortStun) data.Exe.Write(data.Exe.Version.Stun, For(data.Exe.Version, StunCode));
             if (profile.ShortFreeze) data.Exe.Write(data.Exe.Version.Freeze, For(data.Exe.Version, FreezeCode));
+            if (data.OpenGorky != null && (profile.ShortStun || profile.ShortFreeze))
+                data.OpenGorky.ShortenStuns(profile.ShortStun, profile.ShortFreeze);
         }
 
         // The code with this version's address of enemyPhase, which follows "3B 1D"

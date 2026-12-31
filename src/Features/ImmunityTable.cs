@@ -30,6 +30,16 @@ namespace Gorky17Trainer
 
         public int Value(int key) { return flags[key] - '0'; }
 
+        // The same as in OpenGorky's table; "record" is this monster's in the trainer's table, null = original values
+        public byte[] OpenGorkyRow(byte[] record)
+        {
+            var row = new byte[16];
+            BitConverter.GetBytes(NameId).CopyTo(row, 0);
+            BitConverter.GetBytes(record == null ? -(Armor + 1) : BitConverter.ToInt32(record, 0x24)).CopyTo(row, 4);
+            for (int k = 0; k < Keys.Length; k++) row[8 + k] = (byte)(record == null ? Value(k) : BitConverter.ToInt32(record, 4 * (k + 1)));
+            return row;
+        }
+
         public static Immunities Find(string file)
         {
             return Array.Find(Table, m => m.File.Equals(file, StringComparison.OrdinalIgnoreCase));
@@ -103,6 +113,15 @@ namespace Gorky17Trainer
             Put(code, TableAt, table);
             data.Exe.Write(exe.ImmunityFill, code);
             data.Exe.Write(exe.AfterLoad, Jump(exe.AfterLoad, exe.ImmunityFill + MergeAt));
+            if (data.OpenGorky == null) return;
+            var rows = new List<byte[]>();
+            for (int r = 0; r < Immunities.Table.Length; r++)
+            {
+                var record = new byte[Record];
+                Array.Copy(table, r * Record, record, 0, Record);
+                rows.Add(Immunities.Table[r].OpenGorkyRow(record));
+            }
+            data.OpenGorky.SetImmunities(rows);
         }
 
         // null if the profile leaves everything as it was

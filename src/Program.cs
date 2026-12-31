@@ -9,6 +9,7 @@ namespace Gorky17Trainer
     {
         // Command line (for scripting and testing):
         //   --game <folder>              game folder (otherwise auto-detected)
+        //   --opengorky <exe>            also change this OpenGorky.exe from now on; "none" stops that
         //   --health <n> / --damage <n>  change enemy health / damage by n percent
         //   --stat <ally.hro> <stat> <n> set an ally statistic
         //   --item <ally.hro> <item.s> <n>  set a starting item quantity
@@ -29,7 +30,7 @@ namespace Gorky17Trainer
         [STAThread]
         private static int Main(string[] args)
         {
-            string game = null;
+            string game = null, openGorky = null;
             var profile = new Profile();
             bool restore = false, bosses = false, healing = false, scarce = false;
             int strength = new BattleRandomizer().Strength, arrivals = new BattleRandomizer().Arrivals;
@@ -39,6 +40,7 @@ namespace Gorky17Trainer
                 for (int i = 0; i < args.Length; i++)
                 {
                     if (args[i] == "--game") game = args[++i];
+                    else if (args[i] == "--opengorky") openGorky = args[++i];
                     else if (args[i] == "--health") profile.HealthPercent = Number(args[++i]);
                     else if (args[i] == "--damage") profile.DamagePercent = Number(args[++i]);
                     else if (args[i] == "--stat") profile.Stats[Profile.Key(args[++i], args[++i])] = Number(args[++i]);
@@ -64,6 +66,12 @@ namespace Gorky17Trainer
                 }
                 if (game == null) game = GameFolders.Find().Find(f => true);
 
+                if (openGorky != null)
+                {
+                    if (!Patcher.IsGameDir(game)) throw new DirectoryNotFoundException("Gorky 17 folder not found.");
+                    new Patcher(game).SetOpenGorky(openGorky == "none" ? null : Path.GetFullPath(openGorky));
+                    if (!restore && seed == null && lootSeed == null && monsterSeed == null && profile.IsOriginal) return 0;
+                }
                 if (restore || seed != null || lootSeed != null || monsterSeed != null || !profile.IsOriginal)
                 {
                     if (!Patcher.IsGameDir(game)) throw new DirectoryNotFoundException("Gorky 17 folder not found.");
@@ -78,6 +86,7 @@ namespace Gorky17Trainer
                         if (lootSeed != null)     // after the monsters: it has bullets for all of them
                             new LootRandomizer { Healing = healing, ScarceAmmo = scarce }.Run(patcher.LoadData(), profile, new Random(lootSeed.Value));
                         patcher.Apply(profile);
+                        if (patcher.OpenGorkyNote() != "") Console.WriteLine(patcher.OpenGorkyNote());
                     }
                     return 0;
                 }

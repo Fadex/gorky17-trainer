@@ -109,20 +109,9 @@ namespace Gorky17Trainer
                 && BitConverter.ToInt32(exe, section + 12) == 0x1000 && BitConverter.ToInt32(exe, section + 20) == 0x1000;
         }
 
-        // Where the code is in the file, or -1 if it is missing or there more than once
         private static int Only(byte[] exe, string code)
         {
-            int[] wanted = Array.ConvertAll(code.Split(' '), b => b == "??" ? -1 : int.Parse(b, NumberStyles.HexNumber, CultureInfo.InvariantCulture));
-            int found = -1;
-            for (int at = 0x1000; at <= CodeEnd - wanted.Length; at++)
-            {
-                int i = 0;
-                while (i < wanted.Length && (wanted[i] < 0 || wanted[i] == exe[at + i])) i++;
-                if (i < wanted.Length) continue;
-                if (found >= 0) return -1;
-                found = at;
-            }
-            return found;
+            return ByteCode.Only(exe, code, 0x1000, CodeEnd);
         }
     }
 
@@ -152,16 +141,9 @@ namespace Gorky17Trainer
                 if (version == null)
                     throw new InvalidDataException("The trainer does not recognise this gorky17.exe. Another program may have changed it.\n"
                         + "Repair or verify the game in GOG or Steam, then try again. Nothing was applied.\n\n"
-                        + "If that does not help, please report this:\n" + Describe(original));
+                        + "If that does not help, please report this:\n" + ByteCode.Describe(original));
                 return version;
             }
-        }
-
-        // Tells builds apart in a report
-        private static string Describe(byte[] exe)
-        {
-            using (SHA256 sha = SHA256.Create())
-                return exe.Length.ToString(CultureInfo.InvariantCulture) + " bytes, " + BitConverter.ToString(sha.ComputeHash(exe), 0, 8).Replace("-", "");
         }
 
         public void Write(int address, byte[] code)

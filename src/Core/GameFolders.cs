@@ -38,6 +38,24 @@ namespace Gorky17Trainer
             return Directory.GetFiles(dir, "goggame-*").Length > 0 ? "GOG" : "";
         }
 
+        // The OpenGorky.exe that is changed together with the game in this folder, or null. It can be anywhere,
+        // so the choice is kept in a small file next to the game.
+        private const string OpenGorkyFile = "trainer_opengorky.txt";
+
+        public static string OpenGorky(string dir)
+        {
+            string file = Path.Combine(dir, OpenGorkyFile);
+            string path = File.Exists(file) ? File.ReadAllText(file).Trim() : "";
+            return path == "" ? null : path;
+        }
+
+        public static void SetOpenGorky(string dir, string exe)
+        {
+            string file = Path.Combine(dir, OpenGorkyFile);
+            if (exe != null) File.WriteAllText(file, exe);
+            else File.Delete(file);
+        }
+
         private static string Read(RegistryKey root, string key, string name)
         {
             using (RegistryKey k = root.OpenSubKey(key)) return k == null ? null : k.GetValue(name) as string;

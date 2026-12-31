@@ -22,6 +22,10 @@ To add an option: put its choices in `Profile`, implement `IFeature`, list it in
 - Stun and freeze length, weapon recharge and immunities are not in the scripts but in `gorky17.exe`, which is patched in place.
   The manifest keeps the original bytes. There are several builds, with the same code at other
   addresses. `ExeVersion` in `GameExe.cs` finds the places by their code; if one is missing or differs, nothing is applied.
+- OpenGorky reads the same archives but not `gorky17.exe`, so `OpenGorky.exe` gets those changes too (`OpenGorky.cs`). The
+  places are found by their contents, tables in any layout, and never by version. A part that cannot be found for certain is
+  skipped and reported. What is longer than the original goes into a new section at the end of the file.
+  Its path is kept in `trainer_opengorky.txt` in the game folder. An OpenGorky that was updated or replaced meanwhile is left alone.
 - Every **Apply** starts from the original files, so settings never stack.
 - Everything is prepared in memory before anything is written, so an unexpected script leaves the game untouched.
 - Where an ally shares an enemy's definition (Lamare's stats, Medusa's attacks), the trainer pins the ally to the original
@@ -35,6 +39,7 @@ message on the error output.
 | Option | |
 |---|---|
 | `--game <folder>` | game folder, otherwise found automatically |
+| `--opengorky <OpenGorky.exe>` | also change this OpenGorky from now on; `none` stops that |
 | `--profile <file>` | apply a saved profile; put it first, later options adjust it |
 | `--health <percent>`, `--damage <percent>` | change enemy health or damage |
 | `--short-stun`, `--short-freeze` | enemies lose one turn, not two |

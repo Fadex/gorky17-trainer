@@ -37,6 +37,8 @@ namespace Gorky17Trainer
         public List<Change> Changes = new List<Change>();
         public List<ExePatch> ExePatches = new List<ExePatch>();
         public List<Rebuilt> RebuiltArchives = new List<Rebuilt>();
+        public OpenGorkyPatch OpenGorky;
+        public string OpenGorkySkipped = "";    // what that version keeps as it is
 
         // The archive as it was before patching, if its list of files was changed; otherwise the file itself.
         public Stream OriginalOf(string archive, Stream file)
@@ -69,6 +71,15 @@ namespace Gorky17Trainer
                 if (m.Profile.ReadLine(p)) continue;
                 if (p[0] == "archive") m.OriginalLengths[p[1]] = long.Parse(p[2], CultureInfo.InvariantCulture);
                 else if (p[0] == "exe") m.ExePatches.Add(ExePatch.FromLine(p));
+                else if (p[0] == "opengorky")
+                    m.OpenGorky = new OpenGorkyPatch
+                    {
+                        Path = p[1],
+                        OldLength = long.Parse(p[2], CultureInfo.InvariantCulture),
+                        NewLength = long.Parse(p[3], CultureInfo.InvariantCulture)
+                    };
+                else if (p[0] == "opengorky-skipped") m.OpenGorkySkipped = p[1];
+                else if (p[0] == "opengorky-exe") m.OpenGorky.Patches.Add(ExePatch.FromLine(p));
                 else if (p[0] == "rebuilt")
                     m.RebuiltArchives.Add(new Rebuilt { Archive = p[1], NewHash = p[2], OldHead = Convert.FromBase64String(p[3]) });
                 else if (p[0] == "entry")
@@ -93,6 +104,12 @@ namespace Gorky17Trainer
                 lines.Add(string.Join("|", new object[] { "entry", c.Archive, c.Index, c.OldOffset, c.OldSize, c.NewOffset, c.NewSize }));
             foreach (var r in RebuiltArchives) lines.Add("rebuilt|" + r.Archive + "|" + r.NewHash + "|" + Convert.ToBase64String(r.OldHead));
             foreach (var e in ExePatches) lines.Add(e.ToLine());
+            if (OpenGorkySkipped != "") lines.Add("opengorky-skipped|" + OpenGorkySkipped);
+            if (OpenGorky != null)
+            {
+                lines.Add(string.Join("|", new object[] { "opengorky", OpenGorky.Path, OpenGorky.OldLength, OpenGorky.NewLength }));
+                foreach (var e in OpenGorky.Patches) lines.Add("opengorky-" + e.ToLine());
+            }
             string path = Path.Combine(gameDir, FileName);
             File.WriteAllLines(path + ".tmp", lines.ToArray());
             if (File.Exists(path)) File.Delete(path);
@@ -136,6 +153,11 @@ namespace Gorky17Trainer
             foreach (IFeature feature in Features.All) feature.Apply(data, profile);
 
             var manifest = new Manifest { Profile = profile, ExePatches = data.Exe.Patches() };
+            if (data.OpenGorky != null)
+            {
+                manifest.OpenGorky = data.OpenGorky.Patch();
+                manifest.OpenGorkySkipped = string.Join(", ", data.OpenGorky.Skipped);
+            }
             var patches = new List<KeyValuePair<Change, byte[]>>();
             var ends = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             List<NewArchive> rebuilt = Rebuild(data, manifest);
@@ -165,7 +187,7 @@ namespace Gorky17Trainer
             }
             if (patches.Count == 0 && rebuilt.Count == 0 && manifest.ExePatches.Count == 0) return;
 
-            EnsureGameClosed();
+            EnsureGameClosed(manifest);
             manifest.Save(GameDir);   // saved before writing, so an interrupted patch can still be undone
             try
             {
@@ -193,6 +215,7 @@ namespace Gorky17Trainer
                         s.Write(a.Head, 0, a.Head.Length);
                     }
                 WriteExe(manifest.ExePatches, e => e.New);
+                if (manifest.OpenGorky != null) manifest.OpenGorky.Write();
             }
             catch
             {
@@ -252,7 +275,8 @@ namespace Gorky17Trainer
         {
             Manifest m = Manifest.Load(GameDir);
             if (m == null) return;
-            EnsureGameClosed();
+            EnsureGameClosed(m);
+            if (m.OpenGorky != null) m.OpenGorky.Undo();
             if (IsLive(m))
             {
                 foreach (var archive in m.OriginalLengths)
@@ -275,6 +299,39 @@ namespace Gorky17Trainer
                 WriteExe(m.ExePatches, e => e.Old);
             }
             File.Delete(Path.Combine(GameDir, Manifest.FileName));
+        }
+
+        // What the user should know about OpenGorky, or ""
+        public string OpenGorkyNote()
+        {
+            string exe = GameFolders.OpenGorky(GameDir);
+            if (exe == null) return "";
+            if (!File.Exists(exe)) return "OpenGorky.exe is gone. Select it again under Game folder.";
+            Manifest m = LiveManifest();
+            if (m == null) return "";
+            if (m.OpenGorky != null && !m.OpenGorky.IsPresent()) return "OpenGorky was updated. Press Apply again.";
+            return m.OpenGorkySkipped == "" ? "" : "This OpenGorky keeps its own " + m.OpenGorkySkipped + ".";
+        }
+
+        // Uses this OpenGorky.exe from now on, or none if null. Settings already in the game move with the choice.
+        public void SetOpenGorky(string exe)
+        {
+            string before = GameFolders.OpenGorky(GameDir);
+            if (string.Equals(before, exe, StringComparison.OrdinalIgnoreCase)) return;
+            Profile applied = AppliedProfile();
+            Restore();
+            try
+            {
+                if (exe != null) OpenGorkyExe.Check(exe);
+                GameFolders.SetOpenGorky(GameDir, exe);
+                Apply(applied);
+            }
+            catch
+            {
+                GameFolders.SetOpenGorky(GameDir, before);
+                Apply(applied);
+                throw;
+            }
         }
 
         private void WriteExe(List<ExePatch> patches, Func<ExePatch, byte[]> bytes)
@@ -350,16 +407,22 @@ namespace Gorky17Trainer
             return (n + 31) / 32 * 32;
         }
 
-        private void EnsureGameClosed()
+        private void EnsureGameClosed(Manifest m)
         {
-            string exe = Path.GetFullPath(Path.Combine(GameDir, GameExe.FileName));
-            foreach (Process p in Process.GetProcessesByName("gorky17"))
+            EnsureClosed(Path.Combine(GameDir, GameExe.FileName), "Gorky 17");
+            if (m.OpenGorky != null) EnsureClosed(m.OpenGorky.Path, "OpenGorky");
+        }
+
+        private static void EnsureClosed(string exe, string name)
+        {
+            exe = Path.GetFullPath(exe);
+            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
             {
                 string running = null;
                 try { running = p.MainModule.FileName; }
                 catch (Exception) { }   // cannot inspect it: assume it is this game
                 if (running == null || string.Equals(running, exe, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Close Gorky 17 first.");
+                    throw new InvalidOperationException("Close " + name + " first.");
             }
         }
     }

@@ -63,7 +63,7 @@ namespace Gorky17Trainer
             apply.Font = new Font(Font, FontStyle.Bold);
             tips.SetToolTip(apply, "Put these settings in the game.");
             apply.AutoSize = true;
-            apply.Click += (s, e) => Run(() => patcher.Apply(Collect()));
+            apply.Click += (s, e) => Run(() => { patcher.Apply(Collect()); TellAboutOpenGorky(); });
             bottom.Controls.Add(apply, 5, 0);
 
             var setup = new SetupTab();
@@ -109,14 +109,13 @@ namespace Gorky17Trainer
         {
             patcher = null;
             tips.SetToolTip(folder, dir ?? "");
-            Text = "Gorky 17 Trainer " + GetType().Assembly.GetName().Version.ToString(2);
+            ShowTitle();
             if (Patcher.IsGameDir(dir))
             {
                 try
                 {
                     patcher = new Patcher(dir);
-                    string store = GameFolders.Store(dir);
-                    if (store != "") Text += " - " + store;
+                    ShowTitle();
                     Reload();
                 }
                 catch (Exception ex)
@@ -135,6 +134,9 @@ namespace Gorky17Trainer
             Profile profile = patcher.AppliedProfile();
             Show(profile.IsOriginal ? Profile.Suggested() : profile);
             status.Text = profile.IsOriginal ? "The game is unchanged. Press Apply to use these settings." : "These settings are in the game.";
+            string note = patcher.OpenGorkyNote();
+            if (note != "") status.Text = note;
+            tips.SetToolTip(status, status.Text);       // it may be too long for a small window
         }
 
         private void Show(Profile profile)
@@ -184,17 +186,11 @@ namespace Gorky17Trainer
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
-        // With more than one copy installed, a menu to switch between them
+        // The copies of the game, and OpenGorky
         private void ChooseFolder()
         {
-            System.Collections.Generic.List<string> found = GameFolders.Find();
-            if (found.Count < 2)
-            {
-                Browse();
-                return;
-            }
             var menu = new ContextMenuStrip();
-            foreach (string dir in found)
+            foreach (string dir in GameFolders.Find())
             {
                 string game = dir, store = GameFolders.Store(dir);
                 var item = new ToolStripMenuItem((store == "" ? "" : store + ": ") + dir.Replace("&", "&&"), null, (s, e) => Open(game));
@@ -202,7 +198,59 @@ namespace Gorky17Trainer
                 menu.Items.Add(item);
             }
             menu.Items.Add("Other folder...", null, (s, e) => Browse());
+            if (patcher != null)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                string exe = GameFolders.OpenGorky(patcher.GameDir);
+                if (exe == null) menu.Items.Add("Use with OpenGorky...", null, (s, e) => BrowseOpenGorky());
+                else
+                {
+                    menu.Items.Add(new ToolStripMenuItem("OpenGorky: " + exe.Replace("&", "&&"), null, (s, e) => BrowseOpenGorky()) { Checked = true });
+                    menu.Items.Add("Stop using OpenGorky", null, (s, e) => UseOpenGorky(null));
+                }
+            }
             menu.Show(folder, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
+        }
+
+        private void BrowseOpenGorky()
+        {
+            using (var dialog = new OpenFileDialog { Title = "Select OpenGorky.exe", Filter = "OpenGorky|" + OpenGorkyExe.FileName + "|Programs|*.exe" })
+                if (dialog.ShowDialog(this) == DialogResult.OK) UseOpenGorky(dialog.FileName);
+        }
+
+        // Leaves the settings on the tabs as they are
+        private void UseOpenGorky(string exe)
+        {
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                patcher.SetOpenGorky(exe);
+                data = patcher.LoadData();
+                ShowTitle();
+                status.Text = exe == null ? "OpenGorky is no longer changed." : "Apply now changes OpenGorky too.";
+                TellAboutOpenGorky();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, "Windows denied write access to the game or OpenGorky folder. Run the trainer as administrator.", Text);
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            finally { Cursor = Cursors.Default; }
+        }
+
+        private void TellAboutOpenGorky()
+        {
+            string note = patcher.OpenGorkyNote();
+            if (note != "") MessageBox.Show(this, "The settings are in the game.\n\n" + note, Text);
+        }
+
+        private void ShowTitle()
+        {
+            Text = "Gorky 17 Trainer " + GetType().Assembly.GetName().Version.ToString(2);
+            if (patcher == null) return;
+            string store = GameFolders.Store(patcher.GameDir);
+            if (store != "") Text += " - " + store;
+            if (GameFolders.OpenGorky(patcher.GameDir) != null) Text += " + OpenGorky";
         }
 
         private void Browse()

@@ -28,6 +28,10 @@ Difficulty settings and a randomizer for the GOG and Steam versions of **Gorky 1
 - **Game versions**: made for GOG and Steam, and tested with their Polish versions. Other languages have slightly different
   data files and are untested. The trainer recognises the parts of `gorky17.exe` it changes, so older versions and copies with
   other small fixes should work too. If it finds something it does not know, it says so and applies nothing.
+- **OpenGorky**: to play with [OpenGorky](https://github.com/m1ome/opengorky), choose **Game folder... > Use with OpenGorky...** and
+  select your `OpenGorky.exe`, then press **Apply**. In OpenGorky, use the same game folder. Tested with OpenGorky 0.3.0 and
+  0.4.0 for Windows; newer versions should work too. After updating it, press **Apply** again. If a new version does something
+  differently, the trainer leaves out only that part and tells you.
 - **Saves**: apply before starting a new game. Saves keep some things, such as loot already placed and immunities, even after
   **Restore original**.
 - **Before you update, repair, verify or change the language of the game, or swap its `gorky17.exe`**, press **Restore original**.

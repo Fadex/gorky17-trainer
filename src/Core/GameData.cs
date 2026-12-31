@@ -32,6 +32,7 @@ namespace Gorky17Trainer
 
         public readonly List<ScriptFile> Files = new List<ScriptFile>();
         public readonly GameExe Exe;                                    // code changes, for what scripts cannot do
+        public readonly OpenGorkyExe OpenGorky;                         // the same for OpenGorky; null if it is not used
         public readonly List<string> ClassNames = new List<string>();   // every file name under classes\
 
         private readonly Dictionary<string, ScriptFile> classes =
@@ -40,6 +41,8 @@ namespace Gorky17Trainer
         private GameData(string gameDir)
         {
             Exe = new GameExe(gameDir);
+            string openGorky = GameFolders.OpenGorky(gameDir);
+            if (openGorky != null && File.Exists(openGorky)) OpenGorky = new OpenGorkyExe(openGorky);
         }
 
         public ScriptFile Class(string fileName)
