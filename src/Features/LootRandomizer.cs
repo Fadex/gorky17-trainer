@@ -569,7 +569,7 @@ namespace Gorky17Trainer
             }
 
             if (!EnoughBullets() || !EnoughScarce()) return false;
-            MoreShells();
+            if (!BalanceShells()) return false;
             RollOthers();
             return true;
         }
@@ -654,14 +654,64 @@ namespace Gorky17Trainer
             return cost;
         }
 
-        // The original is a bit stingy with shells. These come on top, so there are no fewer other bullets.
-        private const double ShellBoost = 1.2;
+        private const double ShellShare = 1.1;      // of the original shells, in the whole game
+        private const double MostShellGrowth = 1.5; // of a stack, if the shotgun comes late and there are few
 
-        private void MoreShells()
+        // Brings the shells of the whole run close to the wanted number, with more if more of the main three start with a
+        // shotgun. Where a chapter then has too few bullets, the other kinds make up for it. Ovitz keeps his in the plank scene.
+        private bool BalanceShells()
         {
+            double wanted = 0, have = 0;
             foreach (Chest chest in chests)
                 foreach (Slot slot in slots[chest])
-                    if (Same(slot.Class, Shells)) slot.Count = (int)Math.Round(Rounds(slot.Class, slot.Count) * ShellBoost);
+                {
+                    int items = slot.Source.Ids.Count;
+                    if (Same(slot.Source.Class, Shells)) wanted += Rounds(Shells, slot.Source.Count) * items * ShellShare * Users(Shells, startGuns);
+                    if (!Same(slot.Class, Shells)) continue;
+                    if (chest.Scene) wanted -= Rounds(Shells, slot.Count) * items;
+                    else have += Rounds(Shells, slot.Count) * items;
+                }
+            if (have == 0) return true;
+            double share = Math.Max(0, Math.Min(MostShellGrowth, wanted / have)), rest = 0;
+
+            // Its own random numbers, so the rest of a seed's run does not depend on this.
+            Random usual = random;
+            random = new Random((int)have);
+            try
+            {
+                for (int chapter = 0; chapter < ChapterEnd.Length; chapter++)
+                {
+                    var bullets = new List<Slot>();
+                    double before = 0, original = 0;
+                    foreach (Chest chest in chests.FindAll(c => Chapter(c.Phase) == chapter))
+                        foreach (Slot slot in slots[chest])
+                        {
+                            int items = slot.Source.Ids.Count;
+                            original += Firepower(slot.Source.Class, slot.Source.Count, items);
+                            before += Firepower(slot.Class, slot.Count, items);
+                            if (Bullets.ContainsKey(slot.Class) && !(chest.Scene && Same(slot.Class, Shells))) bullets.Add(slot);
+                        }
+                    foreach (Slot slot in bullets.FindAll(s => Same(s.Class, Shells)))
+                    {
+                        int items = slot.Source.Ids.Count;
+                        double rounds = Rounds(Shells, slot.Count) * items * share + rest;
+                        slot.Count = Math.Max(2, (int)Math.Round(rounds / items));
+                        rest = rounds - slot.Count * items;
+                    }
+                    double goal = Math.Min(before, BulletGoal(chapter, original)), now = 0;
+                    foreach (Chest chest in chests.FindAll(c => Chapter(c.Phase) == chapter && c.Scene))
+                        foreach (Slot slot in slots[chest])
+                            if (!bullets.Contains(slot)) now += Firepower(slot.Class, slot.Count, slot.Source.Ids.Count);
+                    double room = Math.Max(1, health[chapter] / 1.4);
+                    if (!Raise(bullets.FindAll(s => !Same(s.Class, Shells)), goal - now - Sum(bullets.FindAll(s => Same(s.Class, Shells))), room)
+                        && !Raise(bullets, goal - now, room)) return false;
+                }
+            }
+            finally
+            {
+                random = usual;
+            }
+            return EnoughEarly();
         }
 
         private const double ScarceShare = 0.72;    // of the usual rounds: about 85% of the original firepower
@@ -972,10 +1022,20 @@ namespace Gorky17Trainer
                     }
                 }
                 if (!Raise(bullets.FindAll(s => Same(s.Class, Rifle)), rifle * share)) return false;
-                double goal = all * Math.Max(BulletShare, health[chapter]) + (chapter == 0 ? missingBullets : 0);
-                if (!Raise(bullets, goal, Math.Max(1, health[chapter] / 1.4))) return false;
+                if (!Raise(bullets, BulletGoal(chapter, all), Math.Max(1, health[chapter] / 1.4))) return false;
             }
 
+            return EnoughEarly();
+        }
+
+        // The firepower a chapter should have
+        private double BulletGoal(int chapter, double original)
+        {
+            return original * Math.Max(BulletShare, health[chapter]) + (chapter == 0 ? missingBullets : 0);
+        }
+
+        private bool EnoughEarly()
+        {
             double before = 0, after = 0;
             for (int phase = 1; phase < Chest.Phases.Length; phase++)
             {
@@ -1021,8 +1081,7 @@ namespace Gorky17Trainer
         // The usual limit for one stack may be exceeded "room" times, where the battles need far more than usual.
         private bool Raise(List<Slot> stacks, double goal, double room = 1)
         {
-            double have = 0;
-            foreach (Slot s in stacks) have += Firepower(s.Class, s.Count, s.Source.Ids.Count);
+            double have = Sum(stacks);
             while (have < goal)
             {
                 Slot slot = Random(stacks.FindAll(s => Rounds(s.Class, s.Count) * s.Source.Ids.Count < Most[s.Class] * 1.5 * room));
@@ -1032,6 +1091,13 @@ namespace Gorky17Trainer
                 have += Firepower(slot.Class, more, slot.Source.Ids.Count);
             }
             return true;
+        }
+
+        private static double Sum(List<Slot> stacks)
+        {
+            double sum = 0;
+            foreach (Slot s in stacks) sum += Firepower(s.Class, s.Count, s.Source.Ids.Count);
+            return sum;
         }
 
         private void RollOthers()

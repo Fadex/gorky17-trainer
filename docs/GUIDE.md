@@ -112,7 +112,7 @@ the story needs never move. Apply before starting a new game: places already vis
 - Bullets add up to at least 110% of the original firepower in every chapter, with at least 75% of the original rifle rounds.
   They grow with tougher random battles and with **Enemy health** above 30%. **New run** takes care of the order; otherwise
   randomise the monsters before the loot.
-- Stacks of shotgun ammunition are about 20% bigger.
+- Shotgun ammunition adds up to about 110% of the original game, or less if the shotgun turns up late.
 - Napalm, rockets and darts are scarce: a stack with the weapon, then one per later chapter. The earlier the weapon turns up,
   the more there is.
 - Ammunition follows what Ovitz, Sullivan and Trantigne start with, so set that on the Allies tab before randomising. Bullets
