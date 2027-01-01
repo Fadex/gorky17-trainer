@@ -55,6 +55,12 @@ namespace Gorky17Trainer
 
         // -1 to 1: weaker or stronger replacements
         private double Tougher { get { return Strength / 50.0 - 1; } }
+
+        // The battle against the clock stays light, and the lighter the more health all enemies get.
+        private const double TimedTougher = -0.8;
+        private double timedHealth;     // most of the original health it may have
+        private double TougherIn(Battle b) { return b.Timed ? Math.Min(TimedTougher, Tougher) : Tougher; }
+        private static bool CostsTurns(Monster m) { return m.Name == Monster.Freezer || m.Name == Unseen || m.Name == "needle"; }
         // The chance of new reinforcements, the same in every kind of battle: 5 in 10 at 30, 8 in 10 at 50, all at 100
         private double Chance
         {
@@ -126,6 +132,7 @@ namespace Gorky17Trainer
         public void Run(GameData data, Profile profile, Random source)
         {
             random = source;
+            timedHealth = Math.Max(0.8, Math.Min(1, 110.0 / (100 + profile.HealthPercent)));
             Clear(profile);
             Dictionary<string, Monster> monsters = BattleFeature.Monsters(data);
             troops = monsters;
@@ -239,12 +246,12 @@ namespace Gorky17Trainer
             used.Clear();
             CountFixed(b, used);
             if (cast.Count == 0) return plan;
-            double before = 0, after = 0, aim = 0, more = Math.Exp(0.4 * Tougher);
+            double before = 0, after = 0, aim = 0, tougher = TougherIn(b), more = Math.Exp(0.4 * tougher);
             int narrow = 0;
             foreach (Fighter f in cast)
             {
-                Predicate<Monster> suits = m => (m.Ranged || !f.Monster.Ranged) && (!f.Later || Welcome(b, m));
-                double power = Tougher == 0 ? f.Monster.Power : Within(f.Monster, more, big.Contains(f), suits);
+                Predicate<Monster> suits = m => (m.Ranged || !f.Monster.Ranged) && (!f.Later || Welcome(b, m)) && !(b.Timed && CostsTurns(m));
+                double power = tougher == 0 ? f.Monster.Power : Within(f.Monster, more, big.Contains(f), suits);
                 // Few are small and weak, so in their place the choice goes further, or the battle would always be the same.
                 bool few = pool.FindAll(m => m.Name != Unseen && (m.Size == 1 || big.Contains(f)) && suits(m) && Math.Abs(Math.Log(m.Power / power)) <= Reach).Count < 3;
                 if (few) narrow++;
@@ -264,6 +271,7 @@ namespace Gorky17Trainer
             foreach (var u in used)
                 if (!Fits(b, u.Key, u.Value)) return null;
             double health = plan.After / (double)plan.Before, strength = after / aim;
+            if (b.Timed && health > timedHealth) return null;
             bool loose = narrow * 2 > cast.Count;
             return health < 0.8 * Math.Min(1, more) || health > (loose ? 1.35 : 1.25) * Math.Max(1, more * more)
                 || strength < 0.85 || strength > (loose ? 1.35 : 1.2) ? null : plan;
@@ -421,7 +429,7 @@ namespace Gorky17Trainer
                 used.TryGetValue(m, out n);
                 bool unseen = m.Name == Unseen;
                 if (unseen && (Early(b) || n > 0)) return 0;
-                if (Tougher > 0)
+                if (Tougher > 0 && !b.Timed)
                 {
                     if (unseen) off *= 1 - Tougher;             // stronger than it looks
                     else if (m != original && !Welcome(b, m)) off += (off < 0 ? -1 : 1) * 0.5 * Tougher;    // and these are weaker

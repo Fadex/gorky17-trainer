@@ -167,6 +167,9 @@ would hold the same item twice, it becomes one stack.
 The tab lists all 44 battles, roughly in story order, with their monsters. Lines spoken in a battle may still mention the original
 monster. Changes apply to battles that start afterwards.
 
+The red card battle in the museum has a time limit, so it never gets reinforcements and only lighter monsters, without any that
+cost the heroes turns.
+
 - **Strength**: 0 swaps monsters for weaker ones, 50 for similar ones, 100 for much stronger ones. Over the whole game, 30 comes
   out as strong as the original.
 - **Reinforcements**: how many battles get a new group, and how strong it is.

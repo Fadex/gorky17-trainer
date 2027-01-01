@@ -79,6 +79,7 @@ namespace Gorky17Trainer
         public double Progress;                 // how far into the game: 0 = first battle, 1 = last
         public bool Shaft { get { return Level == "04__elevator_messiah"; } }     // a platform with no way in
         public bool Haunted { get { return Level == "05__lab_generatorentrance"; } }     // the fight against the invisible ones, in a closed room
+        public bool Timed { get { return Level == "03__museum_redcard"; } }      // a bomb kills everyone after the enemies' sixth turn
         public string[] Keep = { };             // fighters that cutscenes or special rules need
 
         public string Archive;
@@ -130,7 +131,7 @@ namespace Gorky17Trainer
                 At("03__museum_monitor", "Museum, monitors"),
                 At("03__museum_guard", "Museum, the Guard"),
                 At("03__museum_fatman", "Museum, the Fatman"),
-                At("03__museum_redcard", "Museum, red card"),
+                At("03__museum_redcard", "Museum, red card", noArrivals: true),
                 At("03__museum_orangecard", "Museum, orange card"),
                 At("03__museum_osdn", "Museum, old ship"),
                 At("03__museum_child", "Museum, the child"),
