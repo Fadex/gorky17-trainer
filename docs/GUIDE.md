@@ -208,7 +208,7 @@ cost the heroes turns.
   Jetelmer, Lucy, Sister of Mercy, Squeaker) are only swapped for each other. Garcias mostly stay.
 - These never change: bosses and their helpers, soldiers, the parking area battle, and monsters a cutscene shows right before the
   battle.
-- The **Invisible** is never replaced. From the museum on it may rarely take another's place, one per battle.
+- The **Invisible** is never replaced. From the museum on it may take another's place, one per battle.
 
 ### Reinforcements
 
@@ -226,8 +226,8 @@ cost the heroes turns.
   Invisibles (they poison) and Reverend Insects (they freeze) count as stronger than their damage says. The last ones are only sent to the Incubi, and never are harmless
   monsters that only soak up bullets.
 - Harvesters are more common than in the original game. From the museum on, one or two may come as a rare, hard group.
-- About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins
-  late, in turns 6 to 9.
+- Up to the museum, a single Invisible sometimes joins late, in turns 6 to 9. After it, about every fifth new group is two or
+  three of them.
 - The battle with the Invisibles at the **generator in the laboratory** always gets more of them with **Reinforcements** above 0,
   every turn from turn 1 or 2 on, up to turn 5: 14 in all at 30 instead of 5, about 17 at 50 and 23 at 100. Random loot has bullets for them.
 - The battle with nine Pain Gods at the **observatory helicopter** keeps most of them, and at most four big monsters get in. With

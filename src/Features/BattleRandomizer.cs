@@ -29,11 +29,11 @@ namespace Gorky17Trainer
     // - Fights against soldiers only get more soldiers of the same kind, under the same option as bosses.
     // - In the port a single Garcia is worth a group and may come alone.
     // - The invisible monster is the most feared one, whatever its health and damage say. It is never replaced. From the
-    //   museum on it may seldom take another's place (one per battle) or come in groups of two or three. Before that, a single
-    //   one may turn up late in a battle that drags on.
+    //   museum on it may take another's place (one per battle). Up to the museum a single one may turn up late in a battle that
+    //   drags on; after it they come in groups of two or three.
     // - Some are picked more or less often than their strength alone would have it (see Favours), so none is everywhere
     //   and none disappears.
-    // - Pain Gods, invisible ones and hounds are fine as reinforcements, but seldom take the place of others: there are many already, and few
+    // - Pain Gods and hounds are fine as reinforcements, but seldom take the place of others: there are many already, and few
     //   other small monsters. A hound with room around it rather becomes a big monster (see Swap).
     // - The harvester is rare in the original game, so it is a favourite here: it takes the place of others more often, and
     //   from the museum on one or two may come as rare, hard reinforcements.
@@ -66,8 +66,9 @@ namespace Gorky17Trainer
         private static int LastTurn(Battle b) { return b.Boss ? 20 : 12; }
         private const double Flying = 0.67;     // of the Pain Gods, where there is something to fly over
         private const double Crowded = 1.2;     // makes up for ordinary battles that have no room for a group
-        private const double LurkChance = 0.24; // for a late invisible one in an early battle, likewise
+        private const double LurkChance = 0.155, LurkInMuseum = 0.111;   // for a single late invisible one, likewise
         private const int MostAlike = 3;        // of a kind in one battle, unless the original has more; soldiers do not count
+        private const int Museum = 3;           // its chapter
         private const int MostUnseen = 3;       // in one battle, but for the one of their own
         private const double Harvest = 0.11;    // of the groups from the museum on
         private const double Haunting = 9;      // more of them there with Arrivals at 30, which makes 14
@@ -109,7 +110,6 @@ namespace Gorky17Trainer
         {
             if (m == original) return 1;
             if (m.Name == PainGod) return 0.33;
-            if (m.Name == Unseen) return 0.25;
             if (m.Name == Dog) return original.Size == 2 ? 0.15 : 0.5;
             return original.Name == Dog && bigFits && m.Name == "cutterpill" ? 4 : 1;
         }
@@ -208,7 +208,7 @@ namespace Gorky17Trainer
                     continue;
                 }
                 bool wave = !b.NoArrivals && (!b.Special || Bosses) && random.NextDouble() < Chance * (b.Special ? 1 : Crowded);
-                bool lurks = Early(b) && !b.NoArrivals && (!b.Special || Bosses) && random.NextDouble() < Arrivals / 50.0 * LurkChance;
+                bool lurks = b.Chapter <= Museum && !b.NoArrivals && (!b.Special || Bosses) && random.NextDouble() < Arrivals / 50.0 * (Early(b) ? LurkChance : LurkInMuseum);
                 bool second = wave && b.Soldiers == null && random.NextDouble() < 0.7 * Flood;
                 plans.Add(PlanBattle(b, wave ? RollShape(b) : Shape.None, second ? RollShape(b) : Shape.None, lurks));
             }
@@ -347,7 +347,7 @@ namespace Gorky17Trainer
         }
 
         // The port and the sewers
-        private static bool Early(Battle b) { return b.Chapter < 3; }
+        private static bool Early(Battle b) { return b.Chapter < Museum; }
 
         // Whether a monster makes a good reinforcement here. The reverend insect is nasty enough where it stands.
         // Hounds are quick, and early on a sphinx is a threat too.
@@ -365,7 +365,7 @@ namespace Gorky17Trainer
             if (b.Roof) return n < pair ? Shape.Pair : Shape.Trio;
             if (b.Soldiers != null) return n < pair ? Shape.Pair : random.Next(2) == 0 ? Shape.Trio : Shape.Relay;
             if (b.Chapter == 1 && !b.Boss && random.NextDouble() < (0.6 - 0.3 * Force) * (1 - Flood)) return Shape.Loner;
-            if (!Early(b) && random.NextDouble() < 0.15 + 0.07 * Force) return Shape.Unseen;
+            if (b.Chapter > Museum && random.NextDouble() < 0.15 + 0.07 * Force) return Shape.Unseen;
             if (!Early(b) && random.NextDouble() < Harvest) return Shape.Reapers;
             if (n < pair) return Shape.Pair;
             return random.NextDouble() < 0.35 - 0.15 * b.Progress ? Shape.Swarm : random.Next(2) == 0 ? Shape.Relay : Shape.Trio;
