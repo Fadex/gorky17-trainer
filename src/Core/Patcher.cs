@@ -306,7 +306,7 @@ namespace Gorky17Trainer
         {
             string exe = GameFolders.OpenGorky(GameDir);
             if (exe == null) return "";
-            if (!File.Exists(exe)) return "OpenGorky.exe is gone. Select it again under Game folder.";
+            if (!File.Exists(exe)) return "OpenGorky.exe is gone. Select it again on the Setup tab.";
             Manifest m = LiveManifest();
             if (m == null) return "";
             if (m.OpenGorky != null && !m.OpenGorky.IsPresent()) return "OpenGorky was updated. Press Apply again.";

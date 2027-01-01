@@ -19,7 +19,7 @@ namespace Gorky17Trainer
         // Randomises with the options of the first tab.
         public BattlesTab(SetupTab setup) : base("Battles")
         {
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            var bar = Later.Hold(new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true });
             show.Text = "Show new monsters (spoilers)";
             show.AutoSize = true;
             show.CheckedChanged += (s, e) => { grid.Columns[NewColumn].Visible = show.Checked; };
@@ -74,7 +74,7 @@ namespace Gorky17Trainer
                 if (old == now && extras.Count == 0) continue;
                 if (b.Story == null) changed++;
                 else joined++;
-                grid.Rows[row].Cells[NewColumn].Style.BackColor = Color.LightYellow;
+                grid.Rows[row].Cells[NewColumn].Style.BackColor = Theme.Swapped;
             }
             grid.Finish();
             ScrollTo(grid, top);
@@ -111,6 +111,13 @@ namespace Gorky17Trainer
         {
             return string.Join(", ", kinds.ConvertAll(k => (k.Count > 1 ? k.Count + " x " : "") + Bestiary.Name(k.Class)
                 + (k.When == "" ? "" : k.When == "later" ? " (later)" : " (from " + k.When + ")")).ToArray());
+        }
+
+        public override void LookLike(TrainerTab old)
+        {
+            var other = (BattlesTab)old;
+            show.Checked = other.show.Checked;
+            ScrollLike(grid, other.grid);
         }
 
         public override void Store(Profile profile)

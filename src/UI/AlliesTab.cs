@@ -13,7 +13,7 @@ namespace Gorky17Trainer
         private readonly NumericUpDown[] stats = new NumericUpDown[AllyFeature.StatList.Length];
         private readonly Label[] originals = new Label[AllyFeature.StatList.Length];
         private readonly Label[] names = new Label[AllyFeature.StatList.Length];
-        private readonly TableLayoutPanel gear = new TableLayoutPanel();
+        private readonly TableLayoutPanel gear = Later.Hold(new TableLayoutPanel());
         private readonly ItemTiles bag = new ItemTiles(true) { EmptyText = "Nothing. Pick something below." }, shelf = new ItemTiles(false) { Grouped = true };
         private readonly RadioButton[] shelves = new RadioButton[ItemType.Shelves.Length];
         private readonly Button copy = new Button { AutoSize = true };
@@ -32,7 +32,7 @@ namespace Gorky17Trainer
         {
             party.Chosen += ShowAlly;
 
-            var statPanel = new TableLayoutPanel { Dock = DockStyle.Left, AutoSize = true, ColumnCount = 3, Padding = new Padding(0, 8, 8, 0) };
+            var statPanel = Later.Hold(new TableLayoutPanel { Dock = DockStyle.Left, AutoSize = true, ColumnCount = 3, Padding = new Padding(0, 8, 8, 0) });
             statPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             statPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             statPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 60));     // same width for every ally
@@ -44,7 +44,7 @@ namespace Gorky17Trainer
             {
                 StatInfo info = AllyFeature.StatList[i];
                 stats[i] = new NumericUpDown { Minimum = 0, Maximum = 9999, Width = 56 };
-                originals[i] = new Label { AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SystemColors.GrayText };
+                originals[i] = new Label { AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Theme.Faint };
                 int index = i;
                 stats[i].ValueChanged += (s, e) => StatChanged(index);
                 names[i] = new Label { Text = info.Label, AutoSize = true, Anchor = AnchorStyles.Left };
@@ -52,7 +52,7 @@ namespace Gorky17Trainer
                 statPanel.Controls.Add(stats[i], 1, i + 1);
                 statPanel.Controls.Add(originals[i], 2, i + 1);
             }
-            var under = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            var under = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty });
             under.Controls.Add(Button("Original", ResetStats, "Put these statistics back."));
             skills.Click += (s, e) => EditSkills();
             tips.SetToolTip(skills, "How well this hero handles each weapon at the start.");
@@ -65,7 +65,7 @@ namespace Gorky17Trainer
             statPanel.Controls.Add(note, 0, stats.Length + 2);
             statPanel.SetColumnSpan(note, 3);
 
-            var top = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
+            var top = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) });
             Label carries = Heading("Bag");
             carries.Anchor = AnchorStyles.Left;
             top.Controls.Add(carries);
@@ -75,7 +75,7 @@ namespace Gorky17Trainer
             tips.SetToolTip(copy, "Sullivan, Ovitz and Trantigne all start with these items.");
             top.Controls.Add(copy);
 
-            var choice = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            var choice = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty });
             Label add = Heading("Add");
             add.Anchor = AnchorStyles.Left;
             choice.Controls.Add(add);
@@ -115,7 +115,7 @@ namespace Gorky17Trainer
 
         private static Label Heading(string text)
         {
-            return new Label { Text = text, AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+            return new Label { Text = text, AutoSize = true, Font = Zoom.Font(9f, FontStyle.Bold) };
         }
 
         private Button Button(string text, Action action, string tip)
@@ -177,6 +177,13 @@ namespace Gorky17Trainer
         private static bool Owns(Ally ally, string key)
         {
             return key.Split('|')[0].Equals(ally.Id, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public override void LookLike(TrainerTab old)
+        {
+            var other = (AlliesTab)old;
+            for (int i = 0; i < shelves.Length; i++) if (other.shelves[i].Checked) shelves[i].Checked = true;
+            if (other.party.Selected < allies.Count) party.Selected = other.party.Selected;
         }
 
         public override void Store(Profile profile)

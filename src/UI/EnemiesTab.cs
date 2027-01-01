@@ -7,64 +7,55 @@ namespace Gorky17Trainer
     {
         private static readonly string[] Armor = { "Light", "Medium", "Heavy" };
 
-        private const string Hint = "Yellow = changed. HP and damage follow the sliders unless set here.";
-
-        private readonly OverrideGrid defences;
-        private readonly OverrideGrid attacks;
+        private readonly OverrideGrid grid;
 
         public EnemiesTab(PercentPanel health, PercentPanel damage) : base("Enemies")
         {
             var columns = new List<GridColumn>
             {
-                new GridColumn { Key = "max_hp", Header = "Original HP", Kind = CellKind.Original },
-                new GridColumn { Key = "max_hp", Header = "HP", Min = 1, Max = 99999,
+                new GridColumn { Key = "max_hp", Header = "Original HP", Kind = CellKind.Original, Width = 58 },
+                new GridColumn { Key = "max_hp", Header = "HP", Min = 1, Max = 99999, Width = 50,
                     Baseline = v => Profile.Scale(v, health.Percent, health.Step) },
-                new GridColumn { Key = "armor", Header = "Armor", Kind = CellKind.Choice, Choices = Armor, Width = 102, Icons = EnemyFeature.ArmorIcons }
+                new GridColumn { Key = "walk_range", Header = "Movement", Min = 1, Max = 20, CanAdd = false, Missing = "\u2013", MissingNote = "Never moves", Width = 68 },
+                new GridColumn { Header = "Attack", Kind = CellKind.Marks, Part = true, Width = 64,
+                    Marks = AttackInfo.Icons, Words = AttackInfo.Words, Tip = AttackInfo.Note },
+                new GridColumn { Key = "max_damage", Header = "Original damage", Kind = CellKind.Original, Part = true, Width = 62 },
+                new GridColumn { Key = "max_damage", Header = "Damage", Part = true, Width = 62,
+                    Baseline = v => Profile.Scale(v, damage.Percent, damage.Step) },
+                new GridColumn { Key = "armor", Header = "Armor", Kind = CellKind.Choice, Choices = Armor, Width = 98, Icons = EnemyFeature.ArmorIcons }
             };
             for (int i = 0; i < EnemyFeature.Resistances.Length; i++)
                 columns.Add(new GridColumn
                 {
-                    Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, CanAdd = false, Width = 60,
+                    Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, CanAdd = false, Width = 50,
                     Icons = new[] { EnemyFeature.ResistanceIcons[i] }
                 });
-            defences = new OverrideGrid(columns.ToArray());
+            grid = new OverrideGrid(columns.ToArray()) { NameWidth = 108 };
+            health.Changed += grid.Follow;
+            damage.Changed += grid.Follow;
 
-            attacks = new OverrideGrid(
-                new GridColumn { Key = "max_damage", Header = "Original damage", Kind = CellKind.Original, Width = 90 },
-                new GridColumn { Key = "max_damage", Header = "Damage", Width = 90,
-                    Baseline = v => Profile.Scale(v, damage.Percent, damage.Step) });
-
-            health.Changed += defences.Fill;
-            damage.Changed += attacks.Fill;
-
-            var pages = new TabControl { Dock = DockStyle.Fill };
-            pages.TabPages.Add(Page("Health, armor, immunities",
-                defences.WithToolbar(Hint), health.Twin("Enemy health")));
-            pages.TabPages.Add(Page("Attacks",
-                attacks.WithToolbar(Hint), damage.Twin("Enemy damage")));
-            Controls.Add(pages);
-        }
-
-        private static TabPage Page(string title, Control content, Control slider)
-        {
-            var page = new TabPage(title) { UseVisualStyleBackColor = true, Padding = new Padding(4) };
-            page.Controls.Add(content);
-            page.Controls.Add(slider);
-            return page;
+            // docking order: last added is docked first
+            Controls.Add(grid.WithToolbar("Yellow = changed. HP and damage follow the sliders unless set here."));
+            PercentPanel lower = damage.Twin("Enemy damage");
+            lower.Padding = new Padding(0, 0, 0, 7);
+            Controls.Add(lower);
+            Controls.Add(health.Twin("Enemy health"));
         }
 
         public override void LoadData(GameData data, Profile profile)
         {
-            defences.UseIcons(data.Pictures);
-            defences.Picture = attacks.Picture = (e, room) => Bestiary.Picture(data.Pictures, EnemyFeature.Kind(e.File), room);
-            defences.Load(EnemyFeature.Enemies(data), profile.Values);
-            attacks.Load(EnemyFeature.Attacks(data), profile.Values);
+            grid.UseIcons(data.Pictures);
+            grid.Picture = (e, room) => Bestiary.Picture(data.Pictures, EnemyFeature.Kind(e.File), room);
+            Dictionary<string, List<Entity>> attacks = EnemyFeature.AttacksByEnemy(data);
+            List<Entity> own;
+            grid.Load(EnemyFeature.Enemies(data), profile.Values, e => attacks.TryGetValue(e.File, out own) ? own : null);
         }
+
+        public override void LookLike(TrainerTab old) { ScrollLike(grid, ((EnemiesTab)old).grid); }
 
         public override void Store(Profile profile)
         {
-            defences.Store(profile.Values);
-            attacks.Store(profile.Values);
+            grid.Store(profile.Values);
         }
     }
 }

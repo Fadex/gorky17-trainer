@@ -18,16 +18,18 @@ namespace Gorky17Trainer
 
         public static readonly WeaponStat[] StatList =
         {
-            new WeaponStat { Key = "max_damage", Label = "Damage" },
+            new WeaponStat { Key = Damage, Label = "Damage" },
             new WeaponStat { Key = "lightArmor", Label = "Light armor", CanAdd = true },
             new WeaponStat { Key = "mediumArmor", Label = "Medium armor", CanAdd = true },
             new WeaponStat { Key = "heavyArmor", Label = "Heavy armor", CanAdd = true },
             new WeaponStat { Key = Recharge, Label = "Recharge (turns)", Min = 1, Max = 9 }
         };
 
+        public const string Damage = "max_damage";
+
         // Weapons without ammunition need time between shots: 3 means every third turn. The number is not in
         // the scripts but in the exe, as the operand of "mov dword [ecx+1AB4h], turns" in each weapon's own class.
-        private const string Recharge = "recharge";
+        public const string Recharge = "recharge";
 
         private sealed class RechargeTime { public string File; public int Turns, Address, Class; }
         private static readonly RechargeTime[] RechargeTimes =

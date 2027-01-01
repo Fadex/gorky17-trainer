@@ -10,18 +10,18 @@ namespace Gorky17Trainer
         // The player moved the difficulty slider. This page has set itself already.
         public event Action LevelChosen;
 
-        private readonly TrackBar level = new TrackBar
+        private readonly Slider level = new Slider
         {
             Maximum = Difficulty.All.Length - 1, LargeChange = 1, TickStyle = TickStyle.BottomRight,
-            AutoSize = false, Height = 34, BackColor = SystemColors.Window
+            AutoSize = false, Height = 34, BackColor = Theme.Paper
         };
         private readonly Label levelName = new Label
         {
-            AutoSize = true, MinimumSize = new Size(80, 0), Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f, FontStyle.Bold)
+            AutoSize = true, MinimumSize = new Size(80, 0), Anchor = AnchorStyles.Left, Font = Zoom.Font(9f, FontStyle.Bold)
         };
         private readonly Label levelHint = new Label
         {
-            Text = "Then press New run.", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SystemColors.GrayText
+            Text = "Then press New run.", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Theme.Faint
         };
         private readonly Button unlock = new Button { Text = "Unlock", AutoSize = true, Anchor = AnchorStyles.Left, Visible = false };
         private bool choosing;
@@ -50,14 +50,17 @@ namespace Gorky17Trainer
         private readonly TextBox seed = new TextBox { Width = 60, MaxLength = 5, Margin = new Padding(3, 9, 3, 3) };
         private static readonly ToolTip Tips = new ToolTip();
 
+        public readonly GameBar Game = new GameBar();
+        private readonly Banner banner = new Banner();
+        private readonly TableLayoutPanel page = Later.Hold(new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, AutoScroll = true });
+
         private GameData data;
 
         public SetupTab() : base("Setup")
         {
-            var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, AutoScroll = true };
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            var checks = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+            var checks = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false });
             shortFreeze.Margin = new Padding(24, 3, 3, 3);
             checks.Controls.Add(shortStun);
             checks.Controls.Add(shortFreeze);
@@ -65,7 +68,7 @@ namespace Gorky17Trainer
             page.Controls.Add(Group("Difficulty", LevelRow(), Health, Damage, checks));
 
             throwables.Checked = vests.Checked = places.Checked = true;
-            var parts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = Padding.Empty };
+            var parts = Later.Hold(new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = Padding.Empty });
             for (int i = 0; i < 3; i++) parts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
             parts.Controls.Add(Group("Monsters",
                 Rows(Row("Swapped", share, "%", "How many of the ordinary monsters may change. Bosses never do."),
@@ -82,7 +85,7 @@ namespace Gorky17Trainer
                 Buttons(RollImmunities, ImmunityRandomizer.Clear), immunityState));
             page.Controls.Add(parts);
 
-            var run = new Button { Text = "New run", AutoSize = true, Font = new Font("Segoe UI", 11f, FontStyle.Bold), Padding = new Padding(12, 2, 12, 2) };
+            var run = new Button { Text = "New run", AutoSize = true, Font = Zoom.Font(11f, FontStyle.Bold), Padding = new Padding(12, 2, 12, 2) };
             run.Click += (s, e) => Run(new Random().Next(1, 100000));
             Tips.SetToolTip(run, "Randomises monsters, loot, immunities and armor together.");
             var use = new Button { Text = "Use seed", AutoSize = true, Enabled = false, Margin = new Padding(3, 8, 3, 3) };
@@ -90,7 +93,7 @@ namespace Gorky17Trainer
             Tips.SetToolTip(use, "The same seed and options give the same run.");
             int number;
             seed.TextChanged += (s, e) => use.Enabled = int.TryParse(seed.Text, out number) && number > 0;
-            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(3, 8, 3, 3) };
+            var bar = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(3, 8, 3, 3) });
             bar.Controls.Add(run);
             bar.Controls.Add(new Label { Text = "Seed", AutoSize = true, Margin = new Padding(18, 13, 0, 3) });
             bar.Controls.Add(seed);
@@ -98,6 +101,8 @@ namespace Gorky17Trainer
             page.Controls.Add(bar);
             page.Controls.Add(new Label { Height = 0, Margin = Padding.Empty });     // takes the space that is left
             Controls.Add(page);
+            Controls.Add(Game);
+            Controls.Add(banner);
 
             Health.Changed += ShowLevel;
             Damage.Changed += ShowLevel;
@@ -107,9 +112,25 @@ namespace Gorky17Trainer
             level.Scroll += (s, e) => Choose(level.Value);      // by the player only
         }
 
+        // Without a game there is only one to choose.
+        public bool Ready { set { page.Enabled = value; } }
+
+        // The banner gets the room that is left. In a small window there is none.
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            if (page != null && IsHandleCreated)
+            {
+                float scale = Font.Height / 15f;
+                int room = DisplayRectangle.Height - Game.Height - page.GetPreferredSize(new Size(DisplayRectangle.Width, 0)).Height;
+                banner.Height = Math.Max(1, Math.Min((int)(110 * scale), room));
+                banner.Visible = room >= 40 * scale;
+            }
+            base.OnLayout(e);
+        }
+
         private Control LevelRow()
         {
-            var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1 };
+            var row = Later.Hold(new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1 });
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -118,12 +139,12 @@ namespace Gorky17Trainer
             Tips.SetToolTip(level, "Sets the values below.");
             row.Controls.Add(new Label
             {
-                Text = "Preset", AutoSize = true, MinimumSize = new Size(105, 0), Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f, FontStyle.Bold)
+                Text = "Preset", AutoSize = true, MinimumSize = new Size(105, 0), Anchor = AnchorStyles.Left, Font = Zoom.Font(9f, FontStyle.Bold)
             }, 0, 0);
             row.Controls.Add(level, 1, 0);
             row.Controls.Add(levelName, 2, 0);
             // As wide for both, so the slider keeps its size
-            var side = new Panel { Size = new Size(125, 30), Anchor = AnchorStyles.Left, Margin = Padding.Empty };
+            var side = Later.Hold(new Panel { Size = new Size(125, 30), Anchor = AnchorStyles.Left, Margin = Padding.Empty });
             levelHint.Location = new Point(3, 8);
             unlock.Location = new Point(3, 1);
             side.Controls.Add(levelHint);
@@ -258,6 +279,7 @@ namespace Gorky17Trainer
         public override void LoadData(GameData gameData, Profile profile)
         {
             data = gameData;
+            banner.Use(data.Pictures);
             choosing = true;
             Health.SetValue(profile.HealthPercent, profile.HealthStep);
             Damage.SetValue(profile.DamagePercent, profile.DamageStep);
@@ -273,6 +295,8 @@ namespace Gorky17Trainer
             Show(immunityState, Array.Exists(Immunities.Table, m => profile.Values.ContainsKey(Profile.Key(m.File, "armor"))
                 || Array.Exists(Immunities.Keys, k => profile.Values.ContainsKey(Profile.Key(m.File, k)))));
         }
+
+        public override void LookLike(TrainerTab old) { seed.Text = ((SetupTab)old).seed.Text; }
 
         public override void Store(Profile profile)
         {
@@ -292,7 +316,7 @@ namespace Gorky17Trainer
         private static void Show(Label state, bool changed)
         {
             state.Text = changed ? "Now: changed" : "Now: original";
-            state.ForeColor = changed ? Color.DarkGreen : SystemColors.GrayText;
+            state.ForeColor = changed ? Theme.Good : Theme.Faint;
         }
 
         private static Label State()
@@ -314,18 +338,18 @@ namespace Gorky17Trainer
 
         private static GroupBox Group(string title, params Control[] content)
         {
-            var inner = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1 };
+            var inner = Later.Hold(new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1 });
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             foreach (Control c in content) inner.Controls.Add(c);
             inner.Controls.Add(new Label { Height = 0, Margin = Padding.Empty });   // so the last row does not stretch the others
-            var box = new GroupBox { Text = title, Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(6) };
+            var box = Later.Hold(new GroupBox { Text = title, Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(6) });
             box.Controls.Add(inner);
             return box;
         }
 
         private static TableLayoutPanel Rows(params Control[][] rows)
         {
-            var table = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Margin = Padding.Empty };
+            var table = Later.Hold(new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Margin = Padding.Empty });
             foreach (Control[] row in rows) table.Controls.AddRange(row);
             return table;
         }
@@ -335,7 +359,7 @@ namespace Gorky17Trainer
             var row = new[]
             {
                 new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, editor,
-                new Label { Text = unit, AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SystemColors.GrayText }
+                new Label { Text = unit, AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Theme.Faint }
             };
             foreach (Control c in row) Tips.SetToolTip(c, tip);
             return row;

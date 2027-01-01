@@ -21,7 +21,7 @@ namespace Gorky17Trainer
         // Randomises with the options of the first tab.
         public LootTab(SetupTab setup) : base("Loot")
         {
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            var bar = Later.Hold(new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true });
             show.Text = "Show new contents (spoilers)";
             show.AutoSize = true;
             show.CheckedChanged += (s, e) => { grid.Columns[4].Visible = show.Checked; };
@@ -100,7 +100,7 @@ namespace Gorky17Trainer
                 grid.Rows[row].Cells[4].ToolTipText = Notes(data, kinds);
                 if (old == current) continue;
                 changed++;
-                grid.Rows[row].Cells[4].Style.BackColor = Color.LightYellow;
+                grid.Rows[row].Cells[4].Style.BackColor = Theme.Swapped;
             }
             grid.Finish();
             ScrollTo(grid, top);
@@ -128,6 +128,13 @@ namespace Gorky17Trainer
                 if (text != "" && !lines.Contains(line)) lines.Add(line);
             }
             return string.Join("\n", lines.ToArray());
+        }
+
+        public override void LookLike(TrainerTab old)
+        {
+            var other = (LootTab)old;
+            show.Checked = other.show.Checked;
+            ScrollLike(grid, other.grid);
         }
 
         public override void Store(Profile profile)

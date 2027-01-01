@@ -1,25 +1,28 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace Gorky17Trainer
 {
     internal sealed class MainForm : Form
     {
-        private readonly Button folder = new Button();
-        private readonly ToolTip tips = new ToolTip();
-        private readonly TabControl tabs = new TabControl();
-        private readonly Label status = new Label();
-        private readonly Button apply = new Button();
-        private readonly Button restore = new Button();
-        private readonly Button load = new Button();
-        private readonly Button save = new Button();
+        // The size the pages are made for
+        private static readonly Size Page = new Size(1060, 724);
+
+        // All of this is built again when the window gets another size.
+        private Panel body;
+        private SetupTab setup;
+        private GameBar game;
+        private ToolTip tips;
+        private Tabs tabs;
+        private Label status;
+        private Button apply, restore, load, save;
+        private TrainerTab[] pages;
 
         private int seed;           // of the last new run, 0 = none
-
-        // New pages are added here.
-        private readonly TrainerTab[] pages;
+        private bool sizing;        // the player is dragging its edge
 
         private Patcher patcher;
         private GameData data;
@@ -29,44 +32,61 @@ namespace Gorky17Trainer
             Font = new Font("Segoe UI", 9f);
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(960, 680);
-            MinimumSize = new Size(780, 636);
+            int room = Screen.PrimaryScreen.WorkingArea.Height;
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) room = (int)(room * 96 / g.DpiY) - 42;      // without the title bar
+            ClientSize = new Size(Page.Width, Math.Max(640, Math.Min(Page.Height, room)));
+            MinimumSize = new Size(780, 670);
             StartPosition = FormStartPosition.CenterScreen;
+            Theme.Use(this);
+            Build();
+            Later.HoldAll(body);
+            Controls.Add(body);
+            Open(gameDir);
+            Later.Release();
+        }
 
-            var bottom = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 46, ColumnCount = 6, Padding = new Padding(6) };
+        private void Build()
+        {
+            body = Later.Hold(new Panel { Dock = DockStyle.Fill, Size = Page, Font = Zoom.Font(9f) });
+            tips = new ToolTip();
+            tabs = new Tabs();
+            status = new Label();
+            apply = new Button();
+            restore = new Button();
+            load = new Button();
+            save = new Button();
+            setup = new SetupTab();
+
+            var bottom = Later.Hold(new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 46, ColumnCount = 5, Padding = new Padding(6) });
             bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 5; i++) bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 4; i++) bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             status.Dock = DockStyle.Fill;
             status.TextAlign = ContentAlignment.MiddleLeft;
             bottom.Controls.Add(status, 0, 0);
             status.AutoEllipsis = true;
-            folder.Text = "Game folder...";
-            folder.AutoSize = true;
-            folder.Click += (s, e) => ChooseFolder();
-            bottom.Controls.Add(folder, 1, 0);
             load.Text = "Load...";
             load.AutoSize = true;
             load.Click += (s, e) => LoadProfile();
             tips.SetToolTip(load, "Load all settings from a file.");
-            bottom.Controls.Add(load, 2, 0);
+            bottom.Controls.Add(load, 1, 0);
             save.Text = "Save...";
             save.AutoSize = true;
             save.Click += (s, e) => SaveProfile();
             tips.SetToolTip(save, "Save all settings to a file.");
-            bottom.Controls.Add(save, 3, 0);
+            bottom.Controls.Add(save, 2, 0);
             restore.Text = "Restore original";
             restore.AutoSize = true;
             restore.Click += (s, e) => Run(() => patcher.Restore());
             tips.SetToolTip(restore, "Put the original game files back.");
-            bottom.Controls.Add(restore, 4, 0);
+            bottom.Controls.Add(restore, 3, 0);
             apply.Text = "Apply";
-            apply.Font = new Font(Font, FontStyle.Bold);
+            apply.Font = Zoom.Font(9f, FontStyle.Bold);
             tips.SetToolTip(apply, "Put these settings in the game.");
             apply.AutoSize = true;
             apply.Click += (s, e) => Run(() => { patcher.Apply(Collect()); TellAboutOpenGorky(); });
-            bottom.Controls.Add(apply, 5, 0);
+            bottom.Controls.Add(apply, 4, 0);
 
-            var setup = new SetupTab();
+            game = setup.Game;
             var items = new ItemsTab();
             setup.LevelChosen += items.FixGasAntidotes;     // every difficulty includes it
             pages = new TrainerTab[]
@@ -81,14 +101,92 @@ namespace Gorky17Trainer
             }
             tabs.Dock = DockStyle.Fill;
             tabs.TabPages.AddRange(pages);
+            tabs.Selecting += (s, e) => FillRest();
 
-            Controls.Add(tabs);
-            Controls.Add(bottom);
-            Open(gameDir);
+            body.Controls.Add(tabs);
+            body.Controls.Add(bottom);
+            Smooth(body);
+            game.GameChosen += Open;
+            game.OpenGorkyChosen += UseOpenGorky;
+            Later.Release();        // scaling needs everything in its place
+            if (Zoom.Factor != 1) body.Scale(new SizeF(Zoom.Factor, Zoom.Factor));
+            Theme.Fill(body);
+        }
+
+        // Draws everything in memory first. Single strokes on the screen take far longer.
+        private static void Smooth(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                if (c is Panel || c is GroupBox || c is Label || c is UpDownBase || c.Parent is UpDownBase && !(c is TextBox)) Buffered.SetValue(c, true, null);
+                Smooth(c);
+            }
+        }
+
+        private static readonly PropertyInfo Buffered = typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        protected override void OnResizeBegin(EventArgs e)
+        {
+            sizing = true;
+            base.OnResizeBegin(e);
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            sizing = false;
+            Fit();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (!sizing) Fit();
+        }
+
+        // Everything as big as the window allows
+        private void Fit()
+        {
+            if (body == null || !IsHandleCreated || WindowState == FormWindowState.Minimized) return;
+            float factor = Zoom.For(ClientSize, Page);
+            if (factor == Zoom.Factor) return;
+            Profile profile = data == null || patcher == null ? null : Collect();
+            Panel old = body;
+            TrainerTab[] before = pages;
+            int page = tabs.SelectedIndex;
+            string text = status.Text, tip = tips.GetToolTip(status);
+
+            Cursor = Cursors.WaitCursor;
+            Zoom.Factor = factor;
+            try
+            {
+                Build();
+                Later.HoldAll(body);
+                body.Visible = false;
+                Controls.Add(body);
+                if (profile != null) Show(profile);
+                tabs.SelectedIndex = page;
+                ShowGame();
+                for (int i = 0; i < pages.Length; i++) if (profile != null) pages[i].LookLike(before[i]);
+                status.Text = text;
+                tips.SetToolTip(status, tip);
+            }
+            finally
+            {
+                Later.Release();
+                body.Visible = true;
+                if (body != old)
+                {
+                    Controls.Remove(old);
+                    old.Dispose();
+                }
+                Cursor = Cursors.Default;
+            }
         }
 
         private Profile Collect()
         {
+            FillRest();
             var profile = new Profile();
             foreach (TrainerTab page in pages) page.Store(profile);
             profile.Seed = seed;
@@ -112,7 +210,6 @@ namespace Gorky17Trainer
         private void Open(string dir)
         {
             patcher = null;
-            tips.SetToolTip(folder, dir ?? "");
             ShowTitle();
             if (Patcher.IsGameDir(dir))
             {
@@ -128,8 +225,16 @@ namespace Gorky17Trainer
                     status.Text = "Could not read the game data: " + ex.Message;
                 }
             }
-            else status.Text = "Choose the folder that contains gorky17.exe.";
-            load.Enabled = save.Enabled = apply.Enabled = restore.Enabled = tabs.Enabled = patcher != null;
+            else status.Text = "Choose the game on the Setup tab.";
+            ShowGame();
+            if (patcher == null) tabs.SelectedTab = setup;
+        }
+
+        private void ShowGame()
+        {
+            game.ShowGame(patcher == null ? null : patcher.GameDir);
+            load.Enabled = save.Enabled = apply.Enabled = restore.Enabled = setup.Ready = patcher != null;
+            foreach (TrainerTab page in pages) if (page != setup) page.Enabled = patcher != null;
         }
 
         private void Reload()
@@ -145,8 +250,45 @@ namespace Gorky17Trainer
 
         private void Show(Profile profile)
         {
-            foreach (TrainerTab page in pages) page.LoadData(data, profile);
+            unfilled = null;
             seed = profile.Seed;
+            if (shown) foreach (TrainerTab page in pages) page.LoadData(data, profile);
+            else
+            {
+                // At the start the window appears first. The tabs behind this one follow at once.
+                setup.LoadData(data, profile);
+                unfilled = profile;
+            }
+        }
+
+        private bool shown;
+        private Profile unfilled;       // what the other tabs still have to show
+
+        private void FillRest()
+        {
+            if (unfilled == null) return;
+            Profile profile = unfilled;
+            unfilled = null;
+            foreach (TrainerTab page in pages) if (page != setup) page.LoadData(data, profile);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            shown = true;
+            var soon = new System.Windows.Forms.Timer { Interval = 1 };     // comes after everything was drawn
+            soon.Tick += (s, a) =>
+            {
+                soon.Dispose();
+                try { FillRest(); }
+                catch (Exception ex)
+                {
+                    patcher = null;
+                    status.Text = "Could not read the game data: " + ex.Message;
+                    ShowGame();
+                }
+            };
+            soon.Start();
         }
 
         private static string ProfileFolder()
@@ -190,38 +332,6 @@ namespace Gorky17Trainer
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
-        // The copies of the game, and OpenGorky
-        private void ChooseFolder()
-        {
-            var menu = new ContextMenuStrip();
-            foreach (string dir in GameFolders.Find())
-            {
-                string game = dir, store = GameFolders.Store(dir);
-                var item = new ToolStripMenuItem((store == "" ? "" : store + ": ") + dir.Replace("&", "&&"), null, (s, e) => Open(game));
-                item.Checked = patcher != null && string.Equals(Path.GetFullPath(patcher.GameDir).TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase);
-                menu.Items.Add(item);
-            }
-            menu.Items.Add("Other folder...", null, (s, e) => Browse());
-            if (patcher != null)
-            {
-                menu.Items.Add(new ToolStripSeparator());
-                string exe = GameFolders.OpenGorky(patcher.GameDir);
-                if (exe == null) menu.Items.Add("Use with OpenGorky...", null, (s, e) => BrowseOpenGorky());
-                else
-                {
-                    menu.Items.Add(new ToolStripMenuItem("OpenGorky: " + exe.Replace("&", "&&"), null, (s, e) => BrowseOpenGorky()) { Checked = true });
-                    menu.Items.Add("Stop using OpenGorky", null, (s, e) => UseOpenGorky(null));
-                }
-            }
-            menu.Show(folder, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
-        }
-
-        private void BrowseOpenGorky()
-        {
-            using (var dialog = new OpenFileDialog { Title = "Select OpenGorky.exe", Filter = "OpenGorky|" + OpenGorkyExe.FileName + "|Programs|*.exe" })
-                if (dialog.ShowDialog(this) == DialogResult.OK) UseOpenGorky(dialog.FileName);
-        }
-
         // Leaves the settings on the tabs as they are
         private void UseOpenGorky(string exe)
         {
@@ -239,7 +349,11 @@ namespace Gorky17Trainer
                 MessageBox.Show(this, "Windows denied write access to the game or OpenGorky folder. Run the trainer as administrator.", Text);
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-            finally { Cursor = Cursors.Default; }
+            finally
+            {
+                Cursor = Cursors.Default;
+                game.ShowGame(patcher.GameDir);
+            }
         }
 
         private void TellAboutOpenGorky()
@@ -255,12 +369,6 @@ namespace Gorky17Trainer
             string store = GameFolders.Store(patcher.GameDir);
             if (store != "") Text += " - " + store;
             if (GameFolders.OpenGorky(patcher.GameDir) != null) Text += " + OpenGorky";
-        }
-
-        private void Browse()
-        {
-            using (var dialog = new FolderBrowserDialog { Description = "Select the Gorky 17 folder" })
-                if (dialog.ShowDialog(this) == DialogResult.OK) Open(dialog.SelectedPath);
         }
 
         private void Run(Action action)

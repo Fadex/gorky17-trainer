@@ -225,6 +225,8 @@ namespace Gorky17Trainer
             shortFreeze = profile.ShortFreeze;
             chests = Chest.All(data).FindAll(c => FixedPlaces || !c.Loose);
             health = BattleFeature.HealthRatios(data, profile);
+            // Crowds of reinforcements do not make bullets plentiful: beyond a point they grow less than the health.
+            for (int i = 0; i < health.Length; i++) health[i] = Math.Min(health[i], 1.5 + 0.8 * (health[i] - 1.5));
             // Up to the usual setting of the health slider the bullets are enough as they are.
             double tougher = (100 + profile.HealthPercent) / (100.0 + Difficulty.All[Difficulty.Usual].Percent);
             if (tougher > 1)

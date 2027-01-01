@@ -1,6 +1,10 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace Gorky17Trainer
@@ -97,10 +101,26 @@ namespace Gorky17Trainer
                 return 1;
             }
 
+            new Thread(Prepare) { IsBackground = true }.Start();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Theme.Start();
+            Zoom.Start();
             Application.Run(new MainForm(game));
             return 0;
+        }
+
+        // Windows translates a .NET program while it runs. Another processor core can do that ahead, while the window is being made.
+        private static void Prepare()
+        {
+            foreach (Type type in typeof(Program).Assembly.GetTypes())
+                foreach (MethodBase method in type.GetMembers(BindingFlags.DeclaredOnly | BindingFlags.Static | BindingFlags.Instance
+                    | BindingFlags.Public | BindingFlags.NonPublic).OfType<MethodBase>())
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters || method.GetMethodBody() == null) continue;
+                    try { RuntimeHelpers.PrepareMethod(method.MethodHandle); }
+                    catch (Exception) { }       // then it is done when it is needed
+                }
         }
 
         private static int Number(string s)

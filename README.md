@@ -14,8 +14,8 @@ Difficulty settings and a randomizer for the GOG and Steam versions of **Gorky 1
 ## Use
 
 1. Download the zip from the Releases page and unpack it anywhere. Windows 10 and 11 need nothing else installed.
-2. Close the game and run `Gorky17Trainer.exe`. It finds a normal GOG or Steam installation by itself; otherwise
-   use **Game folder...**, which also switches between the two if you have both. The window title says which one is open.
+2. Close the game and run `Gorky17Trainer.exe`. It finds a normal GOG or Steam installation by itself. **Game** at
+   the top shows which one it changes; choose another one there if you have several, or **Other folder...**.
 3. On **Setup**, choose a preset and press **New run**.
 4. Press **Apply** and start a **new game**.
 
@@ -28,7 +28,7 @@ Difficulty settings and a randomizer for the GOG and Steam versions of **Gorky 1
 - **Game versions**: made for GOG and Steam, and tested with their Polish versions. Other languages have slightly different
   data files and are untested. The trainer recognises the parts of `gorky17.exe` it changes, so older versions and copies with
   other small fixes should work too. If it finds something it does not know, it says so and applies nothing.
-- **OpenGorky**: to play with [OpenGorky](https://github.com/m1ome/opengorky), choose **Game folder... > Use with OpenGorky...** and
+- **OpenGorky**: to play with [OpenGorky](https://github.com/m1ome/opengorky), tick **I play with OpenGorky** on the Setup tab and
   select your `OpenGorky.exe`, then press **Apply**. In OpenGorky, use the same game folder. Tested with OpenGorky 0.3.0 and
   0.4.0 for Windows; newer versions should work too. After updating it, press **Apply** again. If a new version does something
   differently, the trainer leaves out only that part and tells you.

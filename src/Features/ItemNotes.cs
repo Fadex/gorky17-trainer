@@ -57,7 +57,16 @@ namespace Gorky17Trainer
                 return result;
             }
             int health = ItemFeature.IsAntidote(item.FileName) ? 0 : Value(item, "hp", values);
-            return health > 0 ? "Heals " + health : "";
+            if (health <= 0) return "";
+            string extra = SideEffect(item);
+            return "Heals " + health + (extra == "" ? "" : "\n" + extra);
+        }
+
+        public static string SideEffect(ScriptFile item)
+        {
+            if (item.FileName.Equals("ci_painkiller.s", StringComparison.OrdinalIgnoreCase)) return "Ends rage.";
+            return item.FileName.Equals("ci_drugs.s", StringComparison.OrdinalIgnoreCase)
+                ? "Rage: the next attack does double damage,\nbut a gun hits only half as often" : "";
         }
 
         private static int Value(ScriptFile item, string key, Dictionary<string, int> values)

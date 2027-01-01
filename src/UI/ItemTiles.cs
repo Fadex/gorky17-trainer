@@ -23,7 +23,7 @@ namespace Gorky17Trainer
         private readonly List<Tile> tiles = new List<Tile>();
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 30000 };
         private readonly NumericUpDown editor = new NumericUpDown { Visible = false, TextAlign = HorizontalAlignment.Center };
-        private readonly Font small = new Font("Segoe UI", 8f), bold = new Font("Segoe UI", 9f, FontStyle.Bold);
+        private readonly Font small = Zoom.Font(8f), bold = Zoom.Font(9f, FontStyle.Bold);
         private readonly float scale;
         private Bitmap background;
         private int hover = -1, focused, editing = -1;
@@ -42,7 +42,7 @@ namespace Gorky17Trainer
         public ItemTiles(bool bag)
         {
             this.bag = bag;
-            using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
+            scale = Zoom.Scale();
             DoubleBuffered = true;
             ResizeRedraw = true;
             AutoScroll = true;
@@ -66,6 +66,7 @@ namespace Gorky17Trainer
             {
                 tips.Dispose();
                 small.Dispose();
+                ready.Dispose();
                 bold.Dispose();
             }
             base.Dispose(disposing);
@@ -158,12 +159,14 @@ namespace Gorky17Trainer
         private Rectangle More(Rectangle r) { return new Rectangle(r.X + r.Width / 2 + Px(16), r.Bottom - Px(24), Px(20), Px(20)); }
         private Rectangle Number(Rectangle r) { return new Rectangle(r.X + r.Width / 2 - Px(16), r.Bottom - Px(24), Px(32), Px(20)); }
 
+        private readonly Ready ready = new Ready();
+
+        private void Repaint(int i) { if (i >= 0 && i < tiles.Count) Invalidate(Place(i)); }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            if (background != null)
-                using (var brush = new TextureBrush(background, WrapMode.TileFlipXY)) g.FillRectangle(brush, ClientRectangle);
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            ready.Wall(g, background, ClientSize, Rectangle.Intersect(e.ClipRectangle, ClientRectangle));
             const TextFormatFlags Middle = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             if (tiles.Count == 0) TextRenderer.DrawText(g, EmptyText, Font, ClientRectangle, Ink, Middle | TextFormatFlags.WordBreak);
 
@@ -181,7 +184,7 @@ namespace Gorky17Trainer
                 {
                     float fit = Math.Min(Math.Min((float)room.Width / tile.Picture.Width, (float)room.Height / tile.Picture.Height), scale);
                     float w = tile.Picture.Width * fit, h = tile.Picture.Height * fit;
-                    g.DrawImage(tile.Picture, room.X + (room.Width - w) / 2, room.Y + (room.Height - h) / 2, w, h);
+                    ready.Picture(g, tile.Picture, room.X + (room.Width - w) / 2, room.Y + (room.Height - h) / 2, w, h);
                 }
                 if (Grouped && StartsGroup(i) && tile.Cell % Columns > 0)
                     using (var line = new Pen(Brass)) g.DrawLine(line, all.X, all.Y + Px(8), all.X, all.Bottom - Px(8));
@@ -196,7 +199,7 @@ namespace Gorky17Trainer
         // On two lines if it is too long for one
         private void DrawName(Graphics g, string name, Rectangle r)
         {
-            const TextFormatFlags Line = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            const TextFormatFlags Line = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.NoClipping;
             int gap = name.LastIndexOf(' ');
             if (gap < 0 || TextRenderer.MeasureText(g, name, small, r.Size, TextFormatFlags.NoPadding).Width <= r.Width)
             {
@@ -226,16 +229,17 @@ namespace Gorky17Trainer
             Cursor = now >= 0 && (!bag || Less(Place(now)).Contains(e.Location) || More(Place(now)).Contains(e.Location) || Number(Place(now)).Contains(e.Location))
                 ? Cursors.Hand : Cursors.Default;
             if (now == hover) return;
+            Repaint(hover);
+            Repaint(now);
             hover = now;
             tips.SetToolTip(this, now < 0 ? null : Note(tiles[now].Item));
-            Invalidate();
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            Repaint(hover);
             hover = -1;
-            Invalidate();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)

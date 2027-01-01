@@ -76,8 +76,7 @@ namespace Gorky17Trainer
             new[] { "cw_matches.s", "cw_gasoline.s", "cw_vodka.s", "cw_molotov.s" },
             new[] { "cw_knife_throwing.s", "cw_grenade.s", "cw_bomb_stun.s", "cw_gas_grenade.s", "cw_time_bomb.s" },
             new[] { "cw_actracting_device.s", "cw_energy_beam.s", "cw_lighting_strike.s", "cw_missile.s" },
-            new[] { "ci_painkiller.s", "ci_food.s", "ci_adhesive_tape.s", "ci_bandage.s", "ci_healing_ointment.s", "ci_ultrahealer.s" },
-            new[] { "ci_crazy_tablets.s", "ci_drugs.s", "ci_unknown_drugs.s" },
+            new[] { "ci_painkiller.s", "ci_food.s", "ci_adhesive_tape.s", "ci_bandage.s", "ci_crazy_tablets.s", "ci_healing_ointment.s", "ci_ultrahealer.s", "ci_drugs.s", "ci_unknown_drugs.s" },
             new[] { "ci_gas_antidotes.s", "ci_tranqualizing_antidotes.s" },
             new[] { "ci_vest.s", "ci_bullet_proof_vest.s", "ci_kevlar_vest.s" }
         };

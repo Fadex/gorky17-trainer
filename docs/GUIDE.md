@@ -10,6 +10,11 @@
 On an unchanged game the trainer opens with its suggested settings; otherwise it shows what is in the game now. Values are
 always computed from the originals, so they never stack.
 
+**Game** on the Setup tab is the copy of the game that is changed. Tick **I play with OpenGorky** if you play with that; the settings then go
+into both.
+
+Everything in the window grows with it, so maximize it for bigger text and pictures. The trainer is dark when Windows uses dark apps; after changing that in Windows, start it again.
+
 ## Setup
 
 **Preset** sets the values below it, but not which weapons and throwables the loot includes. **New run** then uses them.
@@ -40,8 +45,13 @@ The other tabs show the details and let you change single values.
 
 ## Enemies
 
-- Health, damage, armor and immunities of each kind, with the game's own pictures and icons. The game has no icon for fuel. Yellow cells differ from the original or the slider; empty a number to
+- Health, movement, attacks, armor and immunities of each kind. A monster with several attacks has a line for each. Yellow cells differ from the original or the slider; empty a number to
   follow the slider again.
+- **Movement** is how many squares a monster can walk per turn; a diagonal step counts as 1.5. A dash means it never moves.
+- The icons under **Attack**: blade = melee, crosshair = ranged, blast = area of effect (three squares or more), x2 = hits twice or acts
+  twice per turn. The others are those of the immunities: stun, gas, freeze, fuel, electric and energy. Hold the mouse over them for more.
+- The Guard and the Messiah have a weapon for each arm in the game's files. Both hit equally hard, so they are shown and changed as one.
+- The Child and the Lilith share their attack, so changing one changes both.
 - Medusa, the Child and Lamare share their immunities with the ally of the same kind.
 - Changes apply to battles that start afterwards. A save made mid-battle keeps the old values.
 - The invisible enemy in the parking area is only part of a cutscene and keeps its own attack damage.
@@ -83,8 +93,14 @@ With the suggested settings:
 
 - Damage of every weapon you can get in the game (the attracting device does none), and how many percent of it each class of armor holds off. The game's inventory
   shows the rest: 20 here is 80% there.
-- **Recharge** for the flame and liquid nitrogen thrower, energy blaster, ion rifle and shocker: 1 = fires every turn, 3 = every
+- **Ammunition**: what the weapon is loaded with. Others are **rechargeable** (green battery), for a **single use** like grenades, or need nothing, like the axe.
+- **Type** is the kind of damage, named like the immunity that stops it. Bullets, blasts and physical damage work on everyone.
+- **Effects** are icons: melee or ranged, area of effect, stuns, poisons, freezes, soaks in fuel. Hold the mouse over them for the words.
+- **Can miss**: whether a shot depends on the accuracy of who fires it. Anything else always hits.
+- **Ignites**: a flame means it sets enemies on fire, a match that it only lights those soaked in fuel. Bullets and grenades do that as well.
+- **Recharge** (red battery) for the flame and liquid nitrogen thrower, energy blaster, ion rifle and shocker: 1 = fires every turn, 3 = every
   third turn.
+- Click a cell and its whole row lights up a little. That works for the enemies and the items too.
 - Names are those of the English version of the game, in the other tabs too. The Uzi is called "chaingun" in the game's files.
 - A weapon already stored in a save may keep its old damage. Recharge changes reach saves too.
 
@@ -92,6 +108,7 @@ With the suggested settings:
 
 - **Armor**: how much damage it takes off every hit, and which kinds of attack it stops completely.
 - **Healing**: how much health each item gives back. The two antidotes only cure, so they have a check box instead.
+- **Key items**: what the game says about them. Nothing to change there.
 - Items already stored in a save may keep their old values.
 
 ## Loot
@@ -180,7 +197,7 @@ cost the heroes turns.
   | 15 | 1 in 4 | as at 30 |
   | 30 | 5 in 10 | mostly two monsters, a bit weaker |
   | 50 | 8 in 10 | mostly three or four, stronger |
-  | 100 | all with room for one | bigger still, often a second group from turn 6 to 8 on |
+  | 100 | all with room for one | bigger still, often a second group at least two turns later |
 
 - **Also in boss and soldier fights**: these get a new group as often as other battles. The battle ends when all are dead, not
   just the boss. Soldier fights get two to four more soldiers.
@@ -191,19 +208,31 @@ cost the heroes turns.
   Jetelmer, Lucy, Sister of Mercy, Squeaker) are only swapped for each other. Garcias mostly stay.
 - These never change: bosses and their helpers, soldiers, the parking area battle, and monsters a cutscene shows right before the
   battle.
-- The **Invisible** is never replaced. From the museum on it may take another's place, one per battle.
+- The **Invisible** is never replaced. From the museum on it may rarely take another's place, one per battle.
 
 ### Reinforcements
 
 - They come as a group: two or three at once, three one after the other, or four light ones at once. A battle has at most three of a kind,
-  unless the original has more (soldiers and the generator aside). The first come in turns 2 to 5.
-  In the port a single Garcia may come instead. They do not come if the battle ends first.
+  unless the original has more (soldiers and the battles below aside). In the port a single Garcia may come instead.
+- They are timed by how long the battle is likely to take, judging by the monsters' health and number: about half in turn 2 or 3, in short
+  battles already in turn 1 (always on the hotel roof), and the other half in turns 4 to 7. Against bosses it can be any turn
+  from 2 to 11. A few come even later, so
+  you can never be quite sure: 1 in 100 up to turn 12, and against bosses 12 in 100 up to turn 20. The later the turn, the rarer. "Turn 3" means the end of turn 3. They do not come if the battle ends first.
+- They walk in from outside the picture, through doors, out of hatches and the like, picked at random from a list for each battle.
+  Two kinds have ways of their own: Pain Gods fly, so they mostly come over walls, fences and water where there are any, and
+  Invisibles were there all along, so they can appear anywhere, even in the middle, and only take one to three steps.
+- The **hotel roof** is closed on all sides, so only Pain Gods and Invisibles join there.
 - They get stronger as the game goes on. Headnails and Jet Elmers (two hits per attack), Needles (their hits stun),
-  Invisibles (they poison) and Reverend Insects (they freeze) count as stronger than their damage says. The last ones are never sent, nor are harmless
+  Invisibles (they poison) and Reverend Insects (they freeze) count as stronger than their damage says. The last ones are only sent to the Incubi, and never are harmless
   monsters that only soak up bullets.
 - Harvesters are more common than in the original game. From the museum on, one or two may come as a rare, hard group.
-- About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins in turn 7
-  to 9.
+- About every fifth new group from the museum on is two or three Invisibles. Before that, a single one sometimes joins
+  late, in turns 6 to 9.
 - The battle with the Invisibles at the **generator in the laboratory** always gets more of them with **Reinforcements** above 0,
-  in turns 2 to 5: 14 in all at 30 instead of 5, about 17 at 50 and 23 at 100. Random loot has bullets for them.
-- The original reinforcements come between one turn earlier and two turns later than usual.
+  every turn from turn 1 or 2 on, up to turn 5: 14 in all at 30 instead of 5, about 17 at 50 and 23 at 100. Random loot has bullets for them.
+- The battle with nine Pain Gods at the **observatory helicopter** keeps most of them, and at most four big monsters get in. With
+  **Reinforcements** above 0, more Pain Gods always come from both sides: two at 15, three at 30, four or five at 50. **Strength**
+  above 50 brings in more and more stronger monsters instead.
+- The **Incubi in the laboratory** fire charges that go off later, so only monsters that stun or freeze fight beside them. With
+  reinforcements in boss fights, two to five more of those always come, from turn 2 on.
+- The original reinforcements come between one turn earlier and two turns later than usual, or sooner if the battle is likely to be over by then.

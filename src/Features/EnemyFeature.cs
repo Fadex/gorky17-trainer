@@ -26,14 +26,14 @@ namespace Gorky17Trainer
         }
     }
 
-    // Health, armor and attack damage of the enemies. Immunities are applied by ImmunityFeature.
+    // Health, movement, armor and attack damage of the enemies. Immunities are applied by ImmunityFeature.
     internal sealed class EnemyFeature : IFeature
     {
         public static readonly string[] Resistances =
             { "prFire", "prElect", "prFreeze", "prGas", "prEnergy", "prTranq", "prDist", "prFlam" };
         public static readonly string[] ResistanceNames =
             { "Fire", "Electric", "Freeze", "Gas", "Energy", "Stun", "Distract", "Fuel" };
-        public static readonly int[] ResistanceIcons = { 2, 3, 6, 8, 5, 7, 4, -1 };     // frames of Icons; the game has none for fuel
+        public static readonly int[] ResistanceIcons = { 2, 3, 6, 8, 5, 7, 4, Pictogram.Fuel };     // frames of Icons; the game has none for fuel
         public static readonly int[] ArmorIcons = { 9, 10, 11 };
         public const string Icons = "fighterinfo.spr";
 
@@ -45,7 +45,8 @@ namespace Gorky17Trainer
             var result = new List<Entity>();
             foreach (ScriptFile c in IncludedClasses(data, "ft_", ".ftr", ".mtm"))
             {
-                var enemy = new Entity(c, EnemyName(c.FileName), "max_hp", "armor");
+                var enemy = new Entity(c, EnemyName(c.FileName), "max_hp", "armor", "walk_range");
+                if (ScriptText.Get(c.Original, "moveLock") == 1) enemy.Values.Remove("walk_range");       // never moves
                 if (!enemy.Values.ContainsKey("max_hp")) throw new InvalidDataException("Unexpected definition in " + c.Name + ".");
                 Immunities known = Immunities.Find(c.FileName);
                 if (known != null)
@@ -73,6 +74,43 @@ namespace Gorky17Trainer
             }
             result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             return result;
+        }
+
+        // The attacks of every enemy, by the enemy's script: close ones first. Some enemies share one.
+        public static Dictionary<string, List<Entity>> AttacksByEnemy(GameData data)
+        {
+            var fighters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);       // archive|id to class
+            foreach (ScriptFile f in data.Files)
+                if (f.Is(".ftr") || f.Is(".mtm"))
+                {
+                    string cls = IncludedClass(f, "ft_");
+                    if (cls != null) fighters[f.Archive + "|" + f.FileName.Substring(0, f.FileName.Length - 4)] = cls;
+                }
+            var attacks = new Dictionary<string, Entity>(StringComparer.OrdinalIgnoreCase);
+            foreach (Entity attack in Attacks(data)) attacks[attack.File] = attack;
+
+            var result = new Dictionary<string, List<Entity>>(StringComparer.OrdinalIgnoreCase);
+            foreach (ScriptFile f in data.Files)
+            {
+                if (!f.Is(".wpn")) continue;
+                Match owner = OwnerLine.Match(f.Original);
+                string enemy, cls = IncludedClass(f, "wp_");
+                if (!owner.Success || cls == null || !attacks.ContainsKey(cls) || AttackInfo.First(cls) != cls || !fighters.TryGetValue(f.Archive + "|" + owner.Groups[1].Value, out enemy)) continue;
+                List<Entity> own;
+                if (!result.TryGetValue(enemy, out own)) result[enemy] = own = new List<Entity>();
+                if (!own.Contains(attacks[cls])) own.Add(attacks[cls]);
+            }
+            foreach (List<Entity> own in result.Values)
+                own.Sort((a, b) => AttackInfo.IsRanged(a) != AttackInfo.IsRanged(b) ? (AttackInfo.IsRanged(a) ? 1 : -1)
+                    : string.Compare(a.File, b.File, StringComparison.OrdinalIgnoreCase));
+            return result;
+        }
+
+        private static string IncludedClass(ScriptFile f, string prefix)
+        {
+            foreach (Match m in GameData.Include.Matches(f.Original))
+                if (m.Groups[1].Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return m.Groups[1].Value;
+            return null;
         }
 
         public void Apply(GameData data, Profile profile)
@@ -107,6 +145,12 @@ namespace Gorky17Trainer
                     Set(enemy, "armor", wanted);
                     before["armor"] = armor;
                 }
+                int range;
+                if (enemy.Values.TryGetValue("walk_range", out range) && profile.Values.TryGetValue(Profile.Key(enemy.File, "walk_range"), out wanted) && wanted != range)
+                {
+                    Set(enemy, "walk_range", wanted);
+                    before["walk_range"] = range;
+                }
                 if (before.Count > 0) changed[enemy.File] = before;
             }
 
@@ -140,7 +184,7 @@ namespace Gorky17Trainer
             {
                 attacks[attack.File] = attack;
                 int original = attack.Values["max_damage"], wanted;
-                if (!profile.Values.TryGetValue(Profile.Key(attack.File, "max_damage"), out wanted))
+                if (!profile.Values.TryGetValue(Profile.Key(AttackInfo.First(attack.File), "max_damage"), out wanted))
                     wanted = Profile.Scale(original, profile.DamagePercent, profile.DamageStep);
                 if (wanted == original) continue;
 

@@ -17,6 +17,27 @@ namespace Gorky17Trainer
 
         private const int Healing = 20, Worn = 30;     // "type" in the scripts
 
+        // What opens the way, by the number of its name, roughly in the order of the game. Nothing about them can be changed.
+        private static readonly object[][] KeyNames =
+        {
+            new object[] { 77, "Transmitter" }, new object[] { 58, "Board" }, new object[] { 74, "Diary" }, new object[] { 59, "Gloves" },
+            new object[] { 60, "Note 1" }, new object[] { 61, "Note 2" }, new object[] { 62, "Note 3" }, new object[] { 63, "Oxygen cylinder" },
+            new object[] { 64, "Hand" }, new object[] { 30, "Matrix disk" }, new object[] { 1011, "Yellow passkey" }, new object[] { 1012, "Orange passkey" },
+            new object[] { 1013, "Red passkey" }, new object[] { 1053, "Key" }, new object[] { 1081, "Special rocket" }
+        };
+
+        public static List<Entity> KeyItems(GameData data)
+        {
+            var result = new List<Entity>();
+            foreach (object[] key in KeyNames)
+            {
+                ScriptFile script = data.Files.Find(f => (f.Is(".itm") || f.FileName.Equals("ci_key.s", StringComparison.OrdinalIgnoreCase))
+                    && ScriptText.Get(f.Original, "nameID") == (int)key[0]);
+                if (script != null) result.Add(new Entity(script, (string)key[1]));
+            }
+            return result;
+        }
+
         public static List<Entity> Armor(GameData data)
         {
             var keys = new List<string>(EnemyFeature.Resistances) { "armor" };

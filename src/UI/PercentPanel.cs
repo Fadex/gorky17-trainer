@@ -9,7 +9,7 @@ namespace Gorky17Trainer
     {
         private const int Min = -90, Max = 500;
 
-        private readonly TrackBar slider = new TrackBar();
+        private readonly Slider slider = new Slider();
         private readonly NumericUpDown number = new NumericUpDown();
         private readonly ComboBox rounding = new ComboBox();
 
@@ -17,6 +17,7 @@ namespace Gorky17Trainer
 
         public PercentPanel(string title)
         {
+            Later.Hold(this);
             AutoSize = true;
             ColumnCount = 5;
             RowCount = 1;
@@ -26,7 +27,7 @@ namespace Gorky17Trainer
 
             Controls.Add(new Label
             {
-                Text = title, AutoSize = true, MinimumSize = new Size(105, 0), Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f, FontStyle.Bold)
+                Text = title, AutoSize = true, MinimumSize = new Size(105, 0), Anchor = AnchorStyles.Left, Font = Zoom.Font(9f, FontStyle.Bold)
             }, 0, 0);
 
             slider.Minimum = Min;
@@ -34,7 +35,7 @@ namespace Gorky17Trainer
             slider.TickStyle = TickStyle.None;
             slider.AutoSize = false;
             slider.Height = 26;
-            slider.BackColor = SystemColors.Window;
+            slider.BackColor = Theme.Paper;
             slider.SmallChange = 5;
             slider.LargeChange = 25;
             slider.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -44,7 +45,7 @@ namespace Gorky17Trainer
             number.Maximum = Max;
             number.Increment = 5;
             number.Width = 70;
-            var percent = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
+            var percent = Later.Hold(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left });
             percent.Controls.Add(number);
             percent.Controls.Add(new Label { Text = "%", AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
             Controls.Add(percent, 2, 0);

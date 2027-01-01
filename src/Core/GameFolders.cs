@@ -56,6 +56,29 @@ namespace Gorky17Trainer
             else File.Delete(file);
         }
 
+        // A copy where people usually unpack it: next to the trainer or the game, on the desktop or in the downloads. Null if there is none.
+        public static string FindOpenGorky(string game)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string trainer = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            var places = new List<string> { game, trainer, Path.GetDirectoryName(trainer), game == null ? null : Path.GetDirectoryName(game),
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Path.Combine(home, "Downloads") };
+            foreach (string place in places)
+            {
+                if (string.IsNullOrEmpty(place) || !Directory.Exists(place)) continue;
+                try
+                {
+                    var folders = new List<string> { place };
+                    folders.AddRange(Directory.GetDirectories(place));
+                    foreach (string folder in folders)
+                        if (File.Exists(Path.Combine(folder, OpenGorkyExe.FileName))) return Path.Combine(folder, OpenGorkyExe.FileName);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return null;
+        }
+
         private static string Read(RegistryKey root, string key, string name)
         {
             using (RegistryKey k = root.OpenSubKey(key)) return k == null ? null : k.GetValue(name) as string;

@@ -21,17 +21,27 @@ namespace Gorky17Trainer
         private readonly Dictionary<string, Bitmap> loaded = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, Entry> table;
 
-        public Sprites(string gameDir) { path = Path.Combine(gameDir, @"dat\common\sprite.dat"); }
+        private readonly string common;
+
+        public Sprites(string gameDir)
+        {
+            path = Path.Combine(gameDir, @"dat\common\sprite.dat");
+            common = Path.Combine(gameDir, GameData.CommonArchive);
+        }
 
         // Each icon has a big (0) and a small (1) frame.
         public Bitmap Icon(string name, int frame) { return Get(@"icons\" + name + ".spr", frame); }
 
-        public Bitmap Get(string name, int frame)
+        public Bitmap Get(string name, int frame) { return Load(name + "|" + frame, () => Read(name, frame)); }
+
+        // A picture for the game's 3D scenes. Its black is clear.
+        public Bitmap Texture(string name) { return Load(name, () => ReadTexture(name)); }
+
+        private Bitmap Load(string key, Func<Bitmap> read)
         {
-            string key = name + "|" + frame;
             Bitmap picture;
             if (loaded.TryGetValue(key, out picture)) return picture;
-            try { picture = Read(name, frame); }
+            try { picture = read(); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             catch (ArgumentException) { }           // these two: not what a sprite looks like
@@ -43,13 +53,13 @@ namespace Gorky17Trainer
         // The same made to fit, never bigger than it is
         public Bitmap Small(string name, int frame, Size room)
         {
-            string key = name + "|" + frame + "|" + room;
+            string key = name + "|" + frame + "|" + room + "|" + Zoom.Factor;
             Bitmap small;
             if (loaded.TryGetValue(key, out small)) return small;
             Bitmap picture = Get(name, frame);
             if (picture != null)
             {
-                float fit = Math.Min(1, Math.Min((float)room.Width / picture.Width, (float)room.Height / picture.Height));
+                float fit = Math.Min(Zoom.Factor, Math.Min((float)room.Width / picture.Width, (float)room.Height / picture.Height));
                 small = new Bitmap(Math.Max(1, (int)(picture.Width * fit)), Math.Max(1, (int)(picture.Height * fit)), PixelFormat.Format32bppArgb);
                 using (Graphics g = Graphics.FromImage(small))
                 {
@@ -76,6 +86,36 @@ namespace Gorky17Trainer
                 if (!table.TryGetValue(name, out entry) || entry.Offset + (long)entry.Size > s.Length) return null;
                 return Decode(GameArchive.ReadData(s, entry.Offset, entry.Size), frame);
             }
+        }
+
+        // Format 3DF of the 3dfx cards, only the kind with a palette: four lines of text, 256 colors (4 bytes: unused, red, green,
+        // blue), then the picture in all its sizes, the biggest first.
+        private Bitmap ReadTexture(string name)
+        {
+            byte[] d = null;
+            using (var s = new FileStream(common, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                foreach (Entry e in GameArchive.ReadTable(s))
+                    if (e.Name.EndsWith(@"\" + name, StringComparison.OrdinalIgnoreCase) && e.Offset + (long)e.Size <= s.Length) d = GameArchive.ReadData(s, e.Offset, e.Size);
+            if (d == null) return null;
+            int at = 0;
+            var head = new string[4];
+            for (int i = 0; i < 4; i++)
+            {
+                int end = Array.IndexOf(d, (byte)10, at);
+                if (end < 0) return null;
+                head[i] = GameArchive.Text.GetString(d, at, end - at).Trim();
+                at = end + 1;
+            }
+            int size;
+            if (!head[0].StartsWith("3df") || head[1] != "p8" || !head[3].EndsWith("2 1")
+                || !int.TryParse(head[2].Substring(head[2].LastIndexOf(' ') + 1), out size) || size < 1 || size > MostPixels) return null;
+            var pixels = new int[size * (size / 2)];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                int c = at + 4 * d[at + 1024 + i], r = d[c + 1], g = d[c + 2], b = d[c + 3];
+                pixels[i] = Math.Min(255, 4 * Math.Max(r, Math.Max(g, b))) << 24 | r << 16 | g << 8 | b;
+            }
+            return ToBitmap(pixels, size, size / 2);
         }
 
         private static Bitmap Decode(byte[] d, int frame)
@@ -117,6 +157,11 @@ namespace Gorky17Trainer
                     at = next;
                 }
 
+            return ToBitmap(pixels, width, height);
+        }
+
+        private static Bitmap ToBitmap(int[] pixels, int width, int height)
+        {
             var picture = new Bitmap(width, height, PixelFormat.Format32bppArgb);
             BitmapData bits = picture.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, picture.PixelFormat);
             Marshal.Copy(pixels, 0, bits.Scan0, pixels.Length);

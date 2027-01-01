@@ -12,12 +12,14 @@ namespace Gorky17Trainer
 
         public PictureGrid()
         {
-            using (Graphics g = CreateGraphics()) scale = g.DpiX / 96;
+            scale = Zoom.Scale();
             Dock = DockStyle.Fill;
             ReadOnly = true;
             AllowUserToAddRows = AllowUserToDeleteRows = AllowUserToResizeRows = false;
             RowHeadersVisible = false;
-            BackgroundColor = SystemColors.Window;
+            DoubleBuffered = true;
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            BackgroundColor = Theme.Paper;
             SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             DefaultCellStyle.WrapMode = DataGridViewTriState.True;

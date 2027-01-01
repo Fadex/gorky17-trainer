@@ -29,7 +29,7 @@ namespace Gorky17Trainer
             const int Columns = 6;
             int gap = tiles.TileHeight / 9;
             Text = "Weapon skills: " + hero;
-            Font = new Font("Segoe UI", 9f);
+            Font = Zoom.Font(9f);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -64,6 +64,8 @@ namespace Gorky17Trainer
             ClientSize = new Size(Columns * tiles.TileHeight + 2 * gap,
                 rows * tiles.TileHeight + 2 * gap + about.PreferredSize.Height + buttons.PreferredSize.Height);
             ShowLevels();
+            Theme.Use(this);
+            foreach (Control c in Controls) Theme.Fill(c);
         }
 
         private void Set(ItemType weapon, int level)

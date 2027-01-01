@@ -13,7 +13,7 @@ namespace Gorky17Trainer
 
         private readonly List<string> names = new List<string>();
         private readonly List<Bitmap> pictures = new List<Bitmap>();
-        private readonly Font small = new Font("Segoe UI", 8f);
+        private readonly Font small = Zoom.Font(8f);
         private readonly float scale;
         private Bitmap background;
         private int selected = -1, hover = -1;
@@ -22,18 +22,22 @@ namespace Gorky17Trainer
 
         public PartyBar()
         {
-            using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
+            scale = Zoom.Scale();
             DoubleBuffered = true;
             ResizeRedraw = true;
             BackColor = Color.FromArgb(44, 46, 48);
-            Height = Px(96);
+            Height = 96;
             SetStyle(ControlStyles.Selectable, true);
             TabStop = true;
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) small.Dispose();
+            if (disposing)
+            {
+                small.Dispose();
+                ready.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -75,14 +79,17 @@ namespace Gorky17Trainer
             return -1;
         }
 
+        private readonly Ready ready = new Ready();
+
+        private void Repaint(int i) { if (i >= 0 && i < names.Count) Invalidate(Place(i)); }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            if (background != null)
-                using (var brush = new TextureBrush(background, WrapMode.TileFlipXY)) g.FillRectangle(brush, ClientRectangle);
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            ready.Wall(g, background, ClientSize, Rectangle.Intersect(e.ClipRectangle, ClientRectangle));
             for (int i = 0; i < names.Count; i++)
             {
+                if (!Place(i).IntersectsWith(e.ClipRectangle)) continue;
                 Rectangle r = Rectangle.Inflate(Place(i), -Px(2), -Px(3));
                 bool on = i == selected;
                 using (var fill = new SolidBrush(Color.FromArgb(on ? 70 : i == hover ? 40 : 0, Color.White))) g.FillRectangle(fill, r);
@@ -93,7 +100,7 @@ namespace Gorky17Trainer
                 else
                 {
                     float w = picture.Width * scale * 0.78f, h = picture.Height * scale * 0.78f;
-                    g.DrawImage(picture, r.X + (r.Width - w) / 2, r.Bottom - Px(17) - h, w, h);
+                    ready.Picture(g, picture, r.X + (r.Width - w) / 2, r.Bottom - Px(17) - h, w, h);
                     TextRenderer.DrawText(g, names[i], small, new Rectangle(r.X, r.Bottom - Px(17), r.Width, Px(16)), on ? Color.White : Ink, Middle);
                 }
                 if (on) using (var line = new Pen(Brass, Math.Max(2, Px(2)))) g.DrawRectangle(line, r);
@@ -107,15 +114,16 @@ namespace Gorky17Trainer
             int now = At(e.Location);
             Cursor = now >= 0 ? Cursors.Hand : Cursors.Default;
             if (now == hover) return;
+            Repaint(hover);
+            Repaint(now);
             hover = now;
-            Invalidate();
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            Repaint(hover);
             hover = -1;
-            Invalidate();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)

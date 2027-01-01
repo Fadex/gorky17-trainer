@@ -18,21 +18,33 @@ namespace Gorky17Trainer
     // - The health of all monsters in a chapter has a limit (reinforcements included, but for boss and soldier fights).
     //   LootRandomizer adds bullets where it is above the original.
     // - Big monsters (2 x 2 squares) only stand where they fit and from where they can reach the heroes.
-    // - Original reinforcements come a little earlier or later. New ones come as a group (see Shape), weak kinds early
-    //   in the game and strong ones late, never as harmless bullet sponges. They use an entrance an original monster of
-    //   the battle uses, or an open side of the battlefield, and never step out right next to the heroes' start.
+    // - New reinforcements mostly come while the battle is likely to last (see Length), at the end of turn 1 at the earliest.
+    //   Half of the groups come later, so fast players can avoid some. Against bosses, who are often worn down slowly, they
+    //   are a surprise at any time up to turn 11. Now and then a group comes even later (see Stray), so nobody can be sure.
+    // - Original reinforcements come a little earlier or later, but not long after the likely end. New ones come as a group (see Shape), weak kinds early
+    //   in the game and strong ones late, never as harmless bullet sponges. They come from outside the
+    //   picture, through doors and the like (see Ways), and never step out right next to the heroes' start. Pain Gods fly, so
+    //   they mostly come over walls and water. Invisible ones were there all along: they appear anywhere, even in the middle.
+    // - Nobody but these two can get onto the hotel roof, so its groups are made of them.
     // - Fights against soldiers only get more soldiers of the same kind, under the same option as bosses.
     // - In the port a single Garcia is worth a group and may come alone.
     // - The invisible monster is the most feared one, whatever its health and damage say. It is never replaced. From the
-    //   museum on it may take another's place (one per battle) or come in groups of two or three. Before that, a single
+    //   museum on it may seldom take another's place (one per battle) or come in groups of two or three. Before that, a single
     //   one may turn up late in a battle that drags on.
     // - Some are picked more or less often than their strength alone would have it (see Favours), so none is everywhere
     //   and none disappears.
+    // - Pain Gods, invisible ones and hounds are fine as reinforcements, but seldom take the place of others: there are many already, and few
+    //   other small monsters. A hound with room around it rather becomes a big monster (see Swap).
     // - The harvester is rare in the original game, so it is a favourite here: it takes the place of others more often, and
     //   from the museum on one or two may come as rare, hard reinforcements.
     // - The one battle against invisible ones only gets more of those, early and many (see Haunt), on top of the rest.
+    // - The flock of Pain Gods mostly stays, unless something far stronger takes a place or Strength is high. More of them
+    //   join. Few big monsters go there, as it is narrow (see Flock).
+    // - The Incubi only have monsters with them that stun or freeze, and under the option for bosses more of those come
+    //   early (see Daze). Nobody gets caught by their charges otherwise.
     internal sealed class BattleRandomizer
     {
+        private const string PainGod = "paingod", Stunner = "needle";
         private const string Unseen = "invisible", Dog = "hound", Sphinx = "sphinx", Garcia = "garcia", Harvester = "harvester";
 
         public int Share = 100;         // percent of monsters that may be replaced
@@ -44,13 +56,26 @@ namespace Gorky17Trainer
         private const int MaxSoldiers = 12;     // the crossing already has eight; the game's own lists have room for far more
         private const double Reach = 0.5, FarReach = 0.7;       // how much stronger or weaker a replacement may be, as a logarithm
         private const int Tries = 400, WaveTries = 60;
-        private const int HeroDistance = 4;
+        private const int HeroDistance = 4, RoofDistance = 3;       // the roof is tiny
+        private const int Lurking = 9;          // how far from the heroes an invisible one appears at most
+        private const int MaxOnRoof = 7;
+        private const double Late = 0.49;       // of the groups, for those who take long
+        private const int LastSurprise = 11;    // the latest turn for a group against a boss
+        // How many of the groups come later than all others, about one in a run with Arrivals at 30, and the latest turn for those
+        private static double Stray(Battle b) { return b.Boss ? 0.12 : 0.01; }
+        private static int LastTurn(Battle b) { return b.Boss ? 20 : 12; }
+        private const double Flying = 0.67;     // of the Pain Gods, where there is something to fly over
         private const double Crowded = 1.2;     // makes up for ordinary battles that have no room for a group
         private const double LurkChance = 0.24; // for a late invisible one in an early battle, likewise
         private const int MostAlike = 3;        // of a kind in one battle, unless the original has more; soldiers do not count
         private const int MostUnseen = 3;       // in one battle, but for the one of their own
         private const double Harvest = 0.11;    // of the groups from the museum on
         private const double Haunting = 9;      // more of them there with Arrivals at 30, which makes 14
+        private const double Flocking = 3;      // more Pain Gods with Arrivals at 30; the game's own script had three more once
+        private const double Loyal = 0.8;       // how many of them stay in place of something not much stronger
+        private const double FarStronger = 1.35;
+        private const int MostBig = 4;          // among them
+        private const double Dazing = 2;        // more that stun or freeze with Arrivals at 30
         private const double Most = 1.10, Least = 0.92;     // health of a chapter's ordinary monsters
 
         // -1 to 1: weaker or stronger replacements
@@ -58,9 +83,10 @@ namespace Gorky17Trainer
 
         // The battle against the clock stays light, and the lighter the more health all enemies get.
         private const double TimedTougher = -0.8;
+        private double toughness;       // health of all enemies, 1 = original
         private double timedHealth;     // most of the original health it may have
         private double TougherIn(Battle b) { return b.Timed ? Math.Min(TimedTougher, Tougher) : Tougher; }
-        private static bool CostsTurns(Monster m) { return m.Name == Monster.Freezer || m.Name == Unseen || m.Name == "needle"; }
+        private static bool CostsTurns(Monster m) { return m.Name == Monster.Freezer || m.Name == Unseen || m.Name == Stunner; }
         // The chance of new reinforcements, the same in every kind of battle: 5 in 10 at 30, 8 in 10 at 50, all at 100
         private double Chance
         {
@@ -75,8 +101,18 @@ namespace Gorky17Trainer
         // High settings favour strong monsters anyway, so there the extra chances fade.
         private static readonly Dictionary<string, double> Favours = new Dictionary<string, double>
         {
-            { Harvester, 5.8 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 4 }, { "paingod", 0.75 }, { "rc28", 0.6 }, { "hornet", 0.7 }, { "squeaker", 2.2 }, { "fang", 0.55 }, { Dog, 0.33 }
+            { Harvester, 5.8 }, { "lilith", 5 }, { Stunner, 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 4 }, { PainGod, 0.75 }, { "rc28", 0.6 }, { "hornet", 0.62 }, { "squeaker", 2.2 }, { "fang", 0.55 }, { Dog, 0.33 }
         };
+
+        // How much likelier this one is to take that one's place, on top of that
+        private static double Swap(Monster m, Monster original, bool bigFits)
+        {
+            if (m == original) return 1;
+            if (m.Name == PainGod) return 0.33;
+            if (m.Name == Unseen) return 0.25;
+            if (m.Name == Dog) return original.Size == 2 ? 0.15 : 0.5;
+            return original.Name == Dog && bigFits && m.Name == "cutterpill" ? 4 : 1;
+        }
 
         private double Favour(Monster m)
         {
@@ -133,6 +169,7 @@ namespace Gorky17Trainer
         {
             random = source;
             timedHealth = Math.Max(0.8, Math.Min(1, 110.0 / (100 + profile.HealthPercent)));
+            toughness = (100 + profile.HealthPercent) / 100.0;
             Clear(profile);
             Dictionary<string, Monster> monsters = BattleFeature.Monsters(data);
             troops = monsters;
@@ -152,6 +189,10 @@ namespace Gorky17Trainer
                 foreach (Plan plan in PlanChapter(chapter))
                 {
                     if (plan.Battle.Haunted) Haunt(plan);
+                    if (plan.Battle.Flock) Flock(plan);
+                    if (plan.Battle.Incubi && Bosses) Daze(plan);
+                    if (plan.Battle.Own && plan.Extra.Count > 0 && random.NextDouble() < Stray(plan.Battle))
+                        plan.Extra[plan.Extra.Count - 1].Turn = RatherSooner(plan.Battle.Boss ? LastSurprise + 1 : 8, LastTurn(plan.Battle));
                     Store(plan, profile);
                 }
         }
@@ -161,7 +202,7 @@ namespace Gorky17Trainer
             var plans = new List<Plan>();
             foreach (Battle b in battles)
             {
-                if (b.Haunted)
+                if (b.Own)
                 {
                     plans.Add(PlanBattle(b, Shape.None, Shape.None, false));
                     continue;
@@ -209,7 +250,9 @@ namespace Gorky17Trainer
         private Plan PlanBattle(Battle b, Shape shape, Shape second, bool lurks)
         {
             List<Fighter> cast = b.Enemies.FindAll(e => e.Monster != null);
-            var big = new HashSet<Fighter>(cast.FindAll(f => f.Monster.Size == 2 || CanGrow(b, f)));
+            var big = new HashSet<Fighter>(cast.FindAll(f => f.Monster.Size == 2));
+            foreach (Fighter f in cast)
+                if (!big.Contains(f) && CanGrow(b, f, big)) big.Add(f);
             Plan plan = null;
             var used = new Dictionary<Monster, int>();
             for (int i = 0; i < Tries && plan == null; i++) plan = Recast(b, cast, big, used);
@@ -247,7 +290,7 @@ namespace Gorky17Trainer
             CountFixed(b, used);
             if (cast.Count == 0) return plan;
             double before = 0, after = 0, aim = 0, tougher = TougherIn(b), more = Math.Exp(0.4 * tougher);
-            int narrow = 0;
+            int narrow = 0, crowd = 0;
             foreach (Fighter f in cast)
             {
                 Predicate<Monster> suits = m => (m.Ranged || !f.Monster.Ranged) && (!f.Later || Welcome(b, m)) && !(b.Timed && CostsTurns(m));
@@ -257,9 +300,22 @@ namespace Gorky17Trainer
                 if (few) narrow++;
                 // With the balance rules on top, about nine in ten Garcias stay.
                 bool stays = f.Monster.Name == Unseen || (f.Monster.Name == Garcia && random.NextDouble() < 0.5);
-                Monster now = !stays && random.Next(100) < Share
-                    ? Pick(b, power, f.Monster, big.Contains(f), used, suits, few)
-                    : f.Monster;
+                Monster now = f.Monster;
+                if (!stays && random.Next(100) < Share)
+                {
+                    if (b.Incubi)
+                    {
+                        now = troops[random.Next(2) == 0 ? Stunner : Monster.Freezer];
+                        power = now.Power;
+                    }
+                    else now = Pick(b, power, f.Monster, big.Contains(f) && (!b.Flock || crowd < MostBig), used, suits, few);
+                    if (b.Flock && f.Monster.Name == PainGod && now.Power < FarStronger * f.Monster.Power && random.NextDouble() < Loyal * (1 - Math.Max(0, tougher)))
+                    {
+                        now = f.Monster;
+                        stays = true;
+                    }
+                }
+                if (now.Size == 2) crowd++;
                 Count(used, now);
                 plan.Cast[f] = now;
                 plan.Before += f.Monster.Health;
@@ -306,6 +362,7 @@ namespace Gorky17Trainer
         {
             // The stronger the setting, the fewer pairs
             double pair = 0.55 - 0.4 * Force, n = random.NextDouble();
+            if (b.Roof) return n < pair ? Shape.Pair : Shape.Trio;
             if (b.Soldiers != null) return n < pair ? Shape.Pair : random.Next(2) == 0 ? Shape.Trio : Shape.Relay;
             if (b.Chapter == 1 && !b.Boss && random.NextDouble() < (0.6 - 0.3 * Force) * (1 - Flood)) return Shape.Loner;
             if (!Early(b) && random.NextDouble() < 0.15 + 0.07 * Force) return Shape.Unseen;
@@ -322,17 +379,75 @@ namespace Gorky17Trainer
             return light ? Math.Min(42, 28 * more * Math.Pow(1.5, b.Progress)) : Math.Min(78, 32 * more * Math.Pow(2.4, b.Progress));
         }
 
-        private Monster PickNew(Battle b, bool light, Dictionary<Monster, int> used)
+        private Monster PickNew(Battle b, bool light, Dictionary<Monster, int> used, int biggest = 2)
         {
             double power = Wanted(b, light);
             return Draw(m =>
             {
                 double off = Math.Log(m.Power / power);
-                if (m.Name == Unseen || !Welcome(b, m) || !Fits(b, m, Of(used, m) + 1) || (light && m.Health > 50) || Math.Abs(off) > (light ? 0.3 : 0.45)) return 0;
+                if (m.Name == Unseen || m.Size > biggest || !Welcome(b, m) || !Fits(b, m, Of(used, m) + 1) || (light && m.Health > 50) || Math.Abs(off) > (light ? 0.3 : 0.45)) return 0;
                 int n;
                 used.TryGetValue(m, out n);
                 return Math.Exp(-off * off / 0.06) * Math.Pow(0.5, n) * Math.Min(1, Favour(m));
             });
+        }
+
+        private Monster PickForRoof(Dictionary<Monster, int> used)
+        {
+            return Draw(m => (m.Name == PainGod || m.Name == Unseen) && Of(used, m) < MostAlike ? 1 : 0);
+        }
+
+        // About how many turns the battle takes a good player, with the reinforcements planned so far.
+        private double Length(Plan plan)
+        {
+            Battle b = plan.Battle;
+            // Damage of a hero's usual attack: pistols and knives early on, heavy weapons at the end
+            double hit = 20 + 20 * b.Progress, hits = 0, way = 0;
+            int there = 0;
+            foreach (Fighter f in b.Enemies)
+            {
+                if (f.Later) continue;
+                Monster now;
+                if (!plan.Cast.TryGetValue(f, out now) && f.Class != null) troops.TryGetValue(f.Class, out now);
+                hits += Hits(now != null ? now.Health : f.Health, now, hit);
+                there++;
+                if (b.Heroes.Count > 0) way += b.Heroes.Min(h => Math.Max(Math.Abs(h[0] - f.X), Math.Abs(h[1] - f.Y)));
+            }
+            foreach (Reinforcement r in plan.Extra) hits += Hits(troops[r.Monster].Health, troops[r.Monster], hit);
+            double heroes = b.Heroes.Count > 3 ? 3.5 : 3;       // the fourth one is not much of a fighter
+            return hits / heroes + (there == 0 ? 0 : Math.Max(0, Math.Min(1, (way / there - 4) / 6)));
+        }
+
+        private double Hits(int health, Monster m, double hit)
+        {
+            return Math.Ceiling(health * toughness / hit) + (m != null && CostsTurns(m) ? 1 : 0);
+        }
+
+        // One of these turns; the chance falls steadily, and the last one is rare.
+        private int RatherSooner(int from, int to) { return Math.Min(random.Next(from, to + 1), random.Next(from, to + 1)); }
+
+        // The turn at whose end a group arrives
+        private int When(Plan plan, Shape shape, bool second)
+        {
+            Battle b = plan.Battle;
+            double length = Length(plan);
+            int last = LastTurn(b) - (shape == Shape.Relay ? 3 : 0);       // the others follow
+            int soonest = Math.Min(last, plan.Extra.Count == 0 ? 1 : plan.Extra.Max(r => r.Turn) + 2);
+            if (random.NextDouble() < Stray(b))
+            {
+                return RatherSooner(Math.Max(shape == Shape.Lurker ? 10 : b.Boss ? LastSurprise + 1 : 8, soonest), last);
+            }
+            if (shape == Shape.Lurker) return random.Next(6, 10);
+            if (second) return random.Next(soonest, Math.Max(soonest, b.Boss ? LastSurprise + 1 : (int)Math.Round(0.85 * length)) + 1);
+            if (b.Boss) return random.Next(3) > 0 ? random.Next(2, 8) : random.Next(8, LastSurprise + 1);
+            if (!b.Roof && random.NextDouble() < Late)
+            {
+                // Spread over turns 4 to 7, a little fewer each turn
+                double n = random.NextDouble();
+                return n < 0.32 ? 4 : n < 0.6 ? 5 : n < 0.83 ? 6 : 7;
+            }
+            int from = Math.Max(1, Math.Min(2, (int)Math.Round(0.46 * length)));
+            return random.Next(from, Math.Max(from, Math.Min(3, (int)Math.Round(0.65 * length))) + 1);
         }
 
         private bool AddWave(Plan plan, Shape shape, bool second, Dictionary<Monster, int> used)
@@ -342,7 +457,8 @@ namespace Gorky17Trainer
                 : shape == Shape.Reapers ? random.Next(1, 3)
                 : shape == Shape.Unseen ? (random.NextDouble() < 0.3 + 0.4 * Force ? 3 : 2) : 3;
             if ((shape == Shape.Pair || shape == Shape.Trio || shape == Shape.Relay) && random.NextDouble() < 0.35 * Force + 0.35 * Flood) size++;
-            if (size > (b.Soldiers != null ? MaxSoldiers : MaxEnemies + (int)Math.Round(Force + 2 * Flood)) - b.Enemies.Count - plan.Extra.Count) return false;
+            if (b.Roof) size = Math.Min(size, 3);
+            if (size > (b.Roof ? MaxOnRoof : b.Soldiers != null ? MaxSoldiers : MaxEnemies + (int)Math.Round(Force + 2 * Flood)) - b.Enemies.Count - plan.Extra.Count) return false;
             Monster unseen = shape == Shape.Unseen || shape == Shape.Lurker ? pool.Find(m => m.Name == Unseen) : null;
             if (unseen != null)
             {
@@ -356,7 +472,7 @@ namespace Gorky17Trainer
             for (int i = 0; i < size; i++)
             {
                 Monster like = alike && i > 0 && Fits(b, wave[0], Of(used, wave[0]) + 1) ? wave[0] : null;
-                Monster m = b.Soldiers != null ? troops[b.Soldiers] : shape == Shape.Loner ? troops[Garcia] : shape == Shape.Reapers ? troops[Harvester]
+                Monster m = b.Soldiers != null ? troops[b.Soldiers] : b.Roof ? like ?? PickForRoof(used) : shape == Shape.Loner ? troops[Garcia] : shape == Shape.Reapers ? troops[Harvester]
                     : unseen ?? like ?? PickNew(b, shape == Shape.Swarm, used);
                 if (m == null || (!m.Soldier && !Fits(b, m, Of(used, m) + 1))) return false;
                 Count(used, m);
@@ -368,15 +484,13 @@ namespace Gorky17Trainer
             if (more > Math.Max(220 + 100 * b.Progress, 0.6 * all) * (1 + 0.2 * Force + 0.3 * Flood)) return false;
 
             // Everyone gets squares of their own, as some may arrive in the same turn.
-            int first = shape == Shape.Lurker ? random.Next(7, 10) : second ? random.Next(6, 9) : shape == Shape.Relay ? random.Next(2, 5) : random.Next(3, 6);
+            int first = When(plan, shape, second);
             var arrivals = new List<Reinforcement>();
-            var free = new[] { null, new List<Arrival>(Entrances(b, 1)), new List<Arrival>(Entrances(b, 2)) };
+            var taken = new List<Arrival[]>();
             foreach (Monster m in wave)
             {
-                if (free[m.Size].Count == 0) return false;
-                Arrival at = free[m.Size][random.Next(free[m.Size].Count)];
-                for (int s = 1; s <= 2; s++)
-                    free[s].RemoveAll(a => a.X < at.X + m.Size && at.X < a.X + s && a.Y < at.Y + m.Size && at.Y < a.Y + s);
+                Arrival at = Choose(Entrances(b, m), m.Size, taken);
+                if (at == null) return false;
                 arrivals.Add(new Reinforcement
                 {
                     Level = b.Level, Monster = m.Name, Turn = first + (shape == Shape.Relay ? arrivals.Count : 0),
@@ -390,25 +504,101 @@ namespace Gorky17Trainer
             return true;
         }
 
-        // Groups of invisible ones in turns 2 to 5, from all sides. The first, biggest one always comes in turn 2, or the
-        // battle could be over before.
+        // Groups of invisible ones, one each turn up to turn 5 at most, all over the place. The first, biggest one comes in
+        // turn 1 or 2, or the battle could be over before.
         private void Haunt(Plan plan)
         {
             Battle b = plan.Battle;
             if (Arrivals == 0) return;
             int size = Math.Max(2, (int)(Haunting * Math.Pow(Arrivals / 30.0, 0.6) + random.NextDouble()));
-            int groups = Math.Min(4, size / 2);
-            var free = Entrances(b, 1).FindAll(a => !b.Enemies.Exists(e => e.X == a.X && e.Y == a.Y));
+            int groups = Math.Min(4, size / 2), first = random.Next(1, 3);
+            var free = Entrances(b, troops[Unseen]).FindAll(a => !b.Enemies.Exists(e => e.X == a.X && e.Y == a.Y));
             for (int i = 0; i < size && free.Count > 0; i++)
             {
-                Arrival at = free[random.Next(free.Count)];
+                Arrival at = OneOf(free);
                 free.RemoveAll(a => a.X == at.X && a.Y == at.Y);
                 plan.Extra.Add(new Reinforcement
                 {
-                    Level = b.Level, Monster = Unseen, Turn = 2 + i % groups,
+                    Level = b.Level, Monster = Unseen, Turn = first + i % groups,
                     FromX = at.FromX, FromY = at.FromY, X = at.X, Y = at.Y
                 });
             }
+        }
+
+        // More Pain Gods from both sides, two or three each turn. Far up the scale some are stronger ones instead, but no big ones.
+        private void Flock(Plan plan)
+        {
+            Battle b = plan.Battle;
+            if (Arrivals == 0) return;
+            var used = new Dictionary<Monster, int>();
+            foreach (Monster m in plan.Cast.Values) Count(used, m);
+            var wave = new List<Monster>();
+            int size = Math.Max(2, (int)(Flocking * Math.Pow(Arrivals / 30.0, 0.75) + random.NextDouble()));
+            for (int i = 0; i < size; i++)
+            {
+                wave.Add((random.NextDouble() < 0.7 * Flood ? PickNew(b, false, used, 1) : null) ?? troops[PainGod]);
+                Count(used, wave[i]);
+            }
+            Join(plan, wave, random.Next(2, 5), 3, a => true);
+        }
+
+        // Some that stun or freeze, two each turn from turn 2 on, from close enough to matter
+        private void Daze(Plan plan)
+        {
+            if (Arrivals == 0) return;
+            var used = new Dictionary<Monster, int>();
+            foreach (Monster m in plan.Cast.Values) Count(used, m);
+            var wave = new List<Monster>();
+            int size = Math.Max(2, (int)(Dazing * Math.Pow(Arrivals / 30.0, 0.6) + random.NextDouble()));
+            for (int i = 0; i < size; i++)
+            {
+                Monster m = troops[random.Next(2) == 0 ? Stunner : Monster.Freezer];
+                if (Of(used, m) >= MostAlike) m = troops[m.Name == Stunner ? Monster.Freezer : Stunner];
+                Count(used, m);
+                wave.Add(m);
+            }
+            Join(plan, wave, 2, 2, a => plan.Battle.Heroes.Exists(h => Math.Max(Math.Abs(h[0] - a.X), Math.Abs(h[1] - a.Y)) <= 9));
+        }
+
+        // Lets these arrive from the given turn on, so many at once, on squares of their own.
+        private void Join(Plan plan, List<Monster> wave, int first, int together, Predicate<Arrival> suits)
+        {
+            Battle b = plan.Battle;
+            var taken = new List<Arrival[]>();
+            for (int i = 0; i < wave.Count; i++)
+            {
+                Arrival at = Choose(Entrances(b, wave[i]).FindAll(suits), wave[i].Size, taken);
+                if (at == null) continue;
+                plan.Extra.Add(new Reinforcement
+                {
+                    Level = b.Level, Monster = wave[i].Name, Turn = first + i / together,
+                    FromX = at.FromX, FromY = at.FromY, X = at.X, Y = at.Y
+                });
+            }
+        }
+
+        // One of these that no other newcomer takes, or null. Every door and side is as likely as the others, however wide.
+        // Taken: the first and the last square of each newcomer.
+        private Arrival Choose(List<Arrival> entrances, int size, List<Arrival[]> taken)
+        {
+            List<Arrival> free = entrances.FindAll(a => !taken.Exists(t => a.X <= t[1].X && t[0].X < a.X + size && a.Y <= t[1].Y && t[0].Y < a.Y + size));
+            if (free.Count == 0) return null;
+            if (free.Exists(a => a.Flown) && random.NextDouble() < Flying) free = free.FindAll(a => a.Flown);
+            List<int> places = free.Select(a => a.Place).Distinct().ToList();
+            int place = places[random.Next(places.Count)];
+            free = free.FindAll(a => a.Place == place);
+            Arrival at = OneOf(free);
+            taken.Add(new[] { at, new Arrival { X = at.X + size - 1, Y = at.Y + size - 1 } });
+            return at;
+        }
+
+        // Every square is as likely as the others, however many ways lead there.
+        private Arrival OneOf(List<Arrival> entrances)
+        {
+            var squares = entrances.Select(a => new { a.X, a.Y }).Distinct().ToList();
+            var square = squares[random.Next(squares.Count)];
+            List<Arrival> ways = entrances.FindAll(a => a.X == square.X && a.Y == square.Y);
+            return ways[random.Next(ways.Count)];
         }
 
         private static void Count(Dictionary<Monster, int> used, Monster m)
@@ -434,7 +624,7 @@ namespace Gorky17Trainer
                     if (unseen) off *= 1 - Tougher;             // stronger than it looks
                     else if (m != original && !Welcome(b, m)) off += (off < 0 ? -1 : 1) * 0.5 * Tougher;    // and these are weaker
                 }
-                return Math.Exp(-off * off / (further ? 0.25 : 0.08)) * Math.Pow(0.5, n) * Favour(m) * (Early(b) && Math.Abs(off) > Reach ? 0.35 : 1) * (m.Name == Harvester ? 1 : m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
+                return Math.Exp(-off * off / (further ? 0.25 : 0.08)) * Math.Pow(0.5, n) * Favour(m) * Swap(m, original, bigFits) * (Early(b) && Math.Abs(off) > Reach ? 0.35 : 1) * (m.Name == Harvester ? 1 : m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
             }) ?? original;
         }
 
@@ -455,13 +645,14 @@ namespace Gorky17Trainer
 
         // Whether a small monster's place also has room for a big one. The game's own check for
         // reinforcements only covers the small monster's square, so those stay small.
-        private static bool CanGrow(Battle b, Fighter f)
+        private static bool CanGrow(Battle b, Fighter f, HashSet<Fighter> big)
         {
             if (f.Later || !b.Free(f.X, f.Y, 2) || !b.Reachable(2)[f.X, f.Y]) return false;
             foreach (Fighter other in b.Enemies)
             {
-                // Reserve room for the others growing as well.
-                if (other != f && !other.Later && Math.Abs(other.X - f.X) < 2 && Math.Abs(other.Y - f.Y) < 2) return false;
+                // Those that are big or may become so need their room as well.
+                if (other != f && !other.Later && (big.Contains(other) ? Math.Abs(other.X - f.X) < 2 && Math.Abs(other.Y - f.Y) < 2
+                    : Inside(new[] { other.X, other.Y }, f.X, f.Y))) return false;
                 if (other != f && other.Monster == null && Near(other.X, other.Y, f, 3)) return false;
             }
             return !b.Heroes.Exists(h => Inside(h, f.X, f.Y)) && !b.Objects.Exists(o => Inside(o, f.X, f.Y));
@@ -472,84 +663,58 @@ namespace Gorky17Trainer
 
         private readonly Dictionary<string, List<Arrival>> entrances = new Dictionary<string, List<Arrival>>();
 
-        // Where a monster of this size can step into the battle.
-        private List<Arrival> Entrances(Battle b, int size)
+        // Where such a monster can step into the battle.
+        private List<Arrival> Entrances(Battle b, Monster m)
         {
             List<Arrival> result;
-            if (!entrances.TryGetValue(b.Level + size, out result)) entrances[b.Level + size] = result = FindEntrances(b, size);
+            if (!entrances.TryGetValue(b.Level + m.Name, out result)) entrances[b.Level + m.Name] = result = FindEntrances(b, m);
             return result;
         }
 
-        private static List<Arrival> FindEntrances(Battle b, int size)
+        private static List<Arrival> FindEntrances(Battle b, Monster m)
         {
             var result = new List<Arrival>();
-            bool[,] reachable = b.Reachable(size);
-            foreach (Arrival a in b.Entrances) Offer(b, size, reachable, a, result);
-
-            // open sides: free squares at the edge and a free way further in
-            for (int depth = 0; depth <= 2; depth++)
-            {
-                for (int y = 0; y < b.Height; y++)
-                {
-                    if (Way(b, size, 0, y, depth, y)) Offer(b, size, reachable, new Arrival { FromX = -3, FromY = y, X = depth, Y = y }, result);
-                    int right = b.Width - size;
-                    if (Way(b, size, right - depth, y, right, y))
-                    Offer(b, size, reachable, new Arrival { FromX = b.Width + 1, FromY = y, X = right - depth, Y = y }, result);
-                }
-                for (int x = 0; x < b.Width; x++)
-                {
-                    if (Way(b, size, x, 0, x, depth)) Offer(b, size, reachable, new Arrival { FromX = x, FromY = -3, X = x, Y = depth }, result);
-                    int bottom = b.Height - size;
-                    if (Way(b, size, x, bottom - depth, x, bottom))
-                    Offer(b, size, reachable, new Arrival { FromX = x, FromY = b.Height + 1, X = x, Y = bottom - depth }, result);
-                }
-            }
-            if (result.Count == 0 && (b.Shaft || b.Haunted))
-            {
-                // Closed all around: over the edge of the platform, or along the walls of the room.
-                for (int y = 0; y < b.Height; y++)
-                {
-                    int left = 0, right = b.Width - size;
-                    while (left < b.Width && !b.Free(left, y, size)) left++;
-                    while (right >= 0 && !b.Free(right, y, size)) right--;
-                    if (left >= right) continue;
-                    Offer(b, size, reachable, new Arrival { FromX = left - 4, FromY = y, X = left, Y = y }, result);
-                    Offer(b, size, reachable, new Arrival { FromX = right + 4, FromY = y, X = right, Y = y }, result);
-                }
-                for (int x = 0; b.Haunted && x < b.Width; x++)
-                {
-                    int top = 0, bottom = b.Height - size;
-                    while (top < b.Height && !b.Free(x, top, size)) top++;
-                    while (bottom >= 0 && !b.Free(x, bottom, size)) bottom--;
-                    if (top >= bottom) continue;
-                    Offer(b, size, reachable, new Arrival { FromX = x, FromY = top - 4, X = x, Y = top }, result);
-                    Offer(b, size, reachable, new Arrival { FromX = x, FromY = bottom + 4, X = x, Y = bottom }, result);
-                }
-            }
+            bool[,] reachable = b.Reachable(m.Size);
+            foreach (Arrival a in m.Name == Unseen ? Nowhere(b) : Ways.Of(b.Level, m.Size, m.Name == PainGod)) Offer(b, m.Size, reachable, a, result);
             return result;
         }
 
-        private static bool Way(Battle b, int size, int x1, int y1, int x2, int y2)
+        // Any square not too far from the heroes, reached with one to three steps from any direction.
+        private static List<Arrival> Nowhere(Battle b)
         {
-            for (int x = x1; x <= x2; x++)
-                for (int y = y1; y <= y2; y++)
-                    if (!b.Free(x, y, size)) return false;
-            return true;
+            var result = new List<Arrival>();
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++)
+                {
+                    if (!b.Heroes.Exists(h => Math.Max(Math.Abs(h[0] - x), Math.Abs(h[1] - y)) <= Lurking)) continue;
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int steps = 1; steps <= 3 && (dx != 0 || dy != 0) && Clear(b, x + steps * dx, y + steps * dy); steps++)
+                                result.Add(new Arrival { X = x, Y = y, FromX = x + steps * dx, FromY = y + steps * dy });
+                }
+            return result;
+        }
+
+        // Nobody and nothing is in the way, and no hero starts right there.
+        private static bool Clear(Battle b, int x, int y)
+        {
+            return b.Free(x, y, 1) && !b.Heroes.Exists(h => Math.Max(Math.Abs(h[0] - x), Math.Abs(h[1] - y)) < 2)
+                && !b.Enemies.Exists(e => !e.Later && Inside(new[] { x, y }, e.X, e.Y)) && !b.Objects.Exists(o => o[0] == x && o[1] == y);
         }
 
         private static void Offer(Battle b, int size, bool[,] reachable, Arrival a, List<Arrival> result)
         {
             if (!b.Free(a.X, a.Y, size) || !reachable[a.X, a.Y]) return;
             foreach (int[] h in b.Heroes)
-                if (Math.Max(Math.Abs(h[0] - a.X), Math.Abs(h[1] - a.Y)) < HeroDistance) return;
+                if (Math.Max(Math.Abs(h[0] - a.X), Math.Abs(h[1] - a.Y)) < (b.Roof ? RoofDistance : HeroDistance)) return;
             if (b.Objects.Exists(o => Inside(o, a.X, a.Y))) return;
             foreach (Fighter f in b.Enemies)
             {
                 // Some bosses never leave their place.
                 if (f.Rooted && a.X > f.X - size && a.X < f.X + 2 && a.Y > f.Y - size && a.Y < f.Y + 2) return;
-                // Two arriving in the same turn must not head for the same squares.
-                if (f.Later && Near(a.X, a.Y, f, 4)) return;
             }
+            // Two arriving in the same turn must not head for the same squares.
+            if (b.Landings.Exists(l => Math.Abs(l[0] - a.X) < 2 && Math.Abs(l[1] - a.Y) < 2)) return;
             result.Add(a);
         }
 
@@ -560,7 +725,7 @@ namespace Gorky17Trainer
             foreach (Fighter f in plan.Battle.Enemies)
             {
                 if (!f.Later || f.Turn < 2) continue;
-                int turn = Math.Max(2, f.Turn + random.Next(-1, 3));
+                int turn = Math.Max(1, Math.Min(f.Turn, (int)Math.Ceiling(Length(plan))) + random.Next(-1, 3));
                 if (turn != f.Turn) profile.Arrivals[Profile.Key(plan.Battle.Level, f.Id)] = turn;
             }
             profile.Reinforcements.AddRange(plan.Extra);

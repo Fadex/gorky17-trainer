@@ -66,7 +66,12 @@ namespace Gorky17Trainer
         public bool Rooted;             // never moves
     }
 
-    internal sealed class Arrival { public int FromX, FromY, X, Y; }
+    internal sealed class Arrival
+    {
+        public int FromX, FromY, X, Y;
+        public int Place;               // those with the same number use the same door or side
+        public bool Flown;              // over a wall, a fence or water
+    }
 
     // One battle: who takes part, where they stand and how the battlefield looks.
     internal sealed class Battle
@@ -77,15 +82,18 @@ namespace Gorky17Trainer
         public string Soldiers;                 // the kind of soldier fought here, e.g. c_nato; null = none
         public bool Special { get { return Boss || Soldiers != null; } }
         public double Progress;                 // how far into the game: 0 = first battle, 1 = last
-        public bool Shaft { get { return Level == "04__elevator_messiah"; } }     // a platform with no way in
         public bool Haunted { get { return Level == "05__lab_generatorentrance"; } }     // the fight against the invisible ones, in a closed room
         public bool Timed { get { return Level == "03__museum_redcard"; } }      // a bomb kills everyone after the enemies' sixth turn
+        public bool Flock { get { return Level == "03__museum_chopper"; } }      // nine Pain Gods on a rooftop
+        public bool Incubi { get { return Level == "05__lab_incubus"; } }        // their charges go off later, so they need somebody who stuns or freezes
+        public bool Roof { get { return Level == "04__city_hotelroof"; } }       // closed all around: only those that fly or appear out of nowhere get in
+        public bool Own { get { return Haunted || Flock || Incubi; } }           // gets a kind of reinforcements of its own
         public string[] Keep = { };             // fighters that cutscenes or special rules need
 
         public string Archive;
         public ScriptFile Script;
         public readonly List<Fighter> Enemies = new List<Fighter>();
-        public readonly List<Arrival> Entrances = new List<Arrival>();     // used by original monsters
+        public readonly List<int[]> Landings = new List<int[]>();          // squares original reinforcements head for
         public readonly List<int[]> Heroes = new List<int[]>();
         public readonly List<int[]> Objects = new List<int[]>();            // crates, barrels, scenery
         public string[] Map;                    // rows of '.' (free) and 'O'
@@ -136,7 +144,7 @@ namespace Gorky17Trainer
                 At("03__museum_osdn", "Museum, old ship"),
                 At("03__museum_child", "Museum, the child"),
                 At("03__museum_medusa'sdeath", "Museum, Medusa"),
-                At("03__museum_chopper", "Observatory, helicopter", null, true),
+                At("03__museum_chopper", "Observatory, helicopter"),
                 At("03__museum_stinger", "Observatory, the Stinger", Boss),
                 At("04__city_factoryentrance", "City, factory"),
                 At("04__city_highway", "City, highway"),
@@ -147,7 +155,7 @@ namespace Gorky17Trainer
                 At("04__city_mfd", "City, parking area", "story"),
                 At("04__city_crossing", "City, crossing", Soldiers),
                 At("04__city_hotelentrance", "City, hotel entrance"),
-                At("04__city_hotelroof", "City, hotel roof", null, true),
+                At("04__city_hotelroof", "City, hotel roof"),
                 At("04__elevator_messiah", "Lift, the Messiah", Boss),
                 At("05__lab_generatorentrance", "Laboratory, generator"),
                 At("05__lab_rightlowercorner", "Laboratory, corner"),
@@ -258,8 +266,7 @@ namespace Gorky17Trainer
             foreach (Match m in Appearing.Matches(text))
             {
                 Fighter who = Enemies.Find(e => Same(e.Id, m.Groups[1].Value));
-                if (who == null || who.Monster == null) continue;
-                Entrances.Add(new Arrival { FromX = Number(m, 2), FromY = Number(m, 3), X = Number(m, 4), Y = Number(m, 5) });
+                if (who != null && who.Later) Landings.Add(new[] { Number(m, 4), Number(m, 5) });
             }
         }
 
