@@ -98,6 +98,15 @@ namespace Gorky17Trainer
         // The monitors to protect in the museum: a target that cannot move or fight, so only its health matters.
         private const string Monitors = "03mm_monitor.hro";
 
+        // The main heroes in the game's order, before all others. Hutchens joins last.
+        private static readonly string[] Main = { "sullivan.hro", "ovitz.hro", "trantigne.hro" };
+
+        private static int Rank(Ally ally)
+        {
+            int i = ally.Starter ? Array.IndexOf(Main, ally.Id.ToLowerInvariant()) : -1;
+            return i >= 0 ? i : ally.Id.Equals("hutchens.hro", StringComparison.OrdinalIgnoreCase) ? Main.Length + 1 : Main.Length;
+        }
+
         // Every .hro that defines its own health; scripted bystanders inheriting a class are skipped.
         public static List<Ally> Allies(GameData data)
         {
@@ -130,14 +139,14 @@ namespace Gorky17Trainer
                     ally.Skills[m.Groups["weapon"].Value] = int.Parse(m.Groups["level"].Value, CultureInfo.InvariantCulture);
                 result.Add(ally);
             }
-            result.Sort((a, b) => a.Starter != b.Starter ? (a.Starter ? -1 : 1) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            result.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a) - Rank(b) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             return result;
         }
 
         // The chest itself, and the key of the story
         private static readonly string[] NotCarried = { "ci_box.s", "ci_key.s" };
 
-        private static string Value(ScriptFile script, string key)
+        internal static string Value(ScriptFile script, string key)
         {
             return Regex.Match(script.Original, @"^[ \t]*" + key + @"[ \t]*=[ \t]*(""[^""\r\n]*""|-?\d+)", RegexOptions.Multiline).Groups[1].Value;
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 namespace Gorky17Trainer
 {
@@ -25,6 +26,14 @@ namespace Gorky17Trainer
         {
             string text = Wrap(data.Texts.Of(item)), numbers = item == null ? "" : Numbers(item, values);
             return text + (text == "" || numbers == "" ? "" : "\n") + numbers;
+        }
+
+        // The fist has its picture by another way than the scripts.
+        public static Bitmap Picture(GameData data, ScriptFile item, Size room)
+        {
+            if (item == null) return null;
+            string name = item.Is(".wpn") ? "fist" : AllyFeature.Value(item, "spriteFile").Trim('"');
+            return name == "" ? null : data.Pictures.Small(@"icons\" + name + ".spr", 0, room);
         }
 
         private static string Numbers(ScriptFile item, Dictionary<string, int> values)

@@ -65,7 +65,7 @@ With the suggested settings:
 - **Bag** is what they start with. **-** and **+** change how many, and a click on the number lets you type it. Click something
   under **Add** to put it in the bag; a right click takes one out.
 - A gun brings some ammunition along, and takes it away again when you remove it.
-- **Copy to the other two** gives Ovitz, Sullivan and Trantigne the same bag.
+- **Copy to the other two** gives Sullivan, Ovitz and Trantigne the same bag.
 - Any start works, even with only knives, if you choose the bags first and randomise the loot afterwards: the chests make up for
   what is missing. The first fights are harder then.
 - Hold the mouse over an item for the game's own description, in the language of your copy, and its numbers: for a weapon the
@@ -74,14 +74,14 @@ With the suggested settings:
 - **Weapon skills...** sets how good the character is with each weapon at the start, from 1 to 10. Level 1 does about 55% of the
   weapon's damage and every level adds 5%. Skills keep growing with use. Most start at 1; Slavsky, MacFadden and Hutchens are
   better with a few. The time bomb and the 200-damage weapons always do their full damage.
-- The pictures come from your copy of the game. Without its `sprite.dat` there are only names, and without `lang.dat` no descriptions.
-- Ovitz, Sullivan and Trantigne are set up when you start a new game. Others are set up when they first appear, so apply before
+- The pictures on all tabs come from your copy of the game. Without its `sprite.dat` there are only names, and without `lang.dat` no descriptions.
+- Sullivan, Ovitz and Trantigne are set up when you start a new game. Others are set up when they first appear, so apply before
   reaching them.
 - **Monitors (museum)** are what you protect in the monitor battle. Only their health matters.
 
 ## Weapons
 
-- Damage of every weapon you can get in the game, and how many percent of it each class of armor holds off. The game's inventory
+- Damage of every weapon you can get in the game (the attracting device does none), and how many percent of it each class of armor holds off. The game's inventory
   shows the rest: 20 here is 80% there.
 - **Recharge** for the flame and liquid nitrogen thrower, energy blaster, ion rifle and shocker: 1 = fires every turn, 3 = every
   third turn.
@@ -108,8 +108,8 @@ would hold the same item twice, it becomes one stack.
 - No duplicates beyond those of the original game: two each of tranquilizer, Uzi, shocker, nitrogen and flame thrower, one each of
   napalm launcher, rocket launcher, blaster, shotgun and ion rifle. Melee weapons and 200-damage weapons only trade places.
 - The axe and the bat always turn up by the end of the museum. If one has to make room for ammunition or armor, it
-  comes on top of the contents of another chest.
-- Ovitz, Sullivan and Trantigne should have three pistols and three rifles between them. The chests hold one for each of them who
+  comes on top of the contents of another chest. The boards in the factory take the axe as well as a crowbar.
+- Sullivan, Ovitz and Trantigne should have three pistols and three rifles between them. The chests hold one for each of them who
   starts without, in the first half of the game.
 - For each of the three who starts with another weapon, such as an Uzi, the chests hold one less of it. The rocket launcher
   stays because of the hotel door.
@@ -139,14 +139,14 @@ would hold the same item twice, it becomes one stack.
   up late, and more if more of the main three start with one.
 - Napalm, rockets and darts are scarce: a stack with the weapon, then one per later chapter. The earlier the weapon turns up,
   the more there is.
-- Ammunition follows what Ovitz, Sullivan and Trantigne start with, so set that on the Allies tab before randomising. Bullets
+- Ammunition follows what Sullivan, Ovitz and Trantigne start with, so set that on the Allies tab before randomising. Bullets
   missing from their bags are made up for in the port.
 
 ### Options
 
 - **Include grenades and knives**: grenades are the most common, vodka and gasoline a bit rarer, and gas grenades, stun
   bombs, molotovs and time bombs rare. Throwing knives come on top of a chest's contents, about 42 in the whole game, up to
-  the museum.
+  the museum. A stack may get smaller if its new kind usually comes in smaller numbers.
 - **Include armor**: the same three vests, two bullet proof vests and three kevlar vests in other places. The port has two to
   four pieces, and about one run in four has a kevlar vest there. At least three come before the city.
 - **Include fixed places**: three guns that do not lie in a chest take part. Each keeps its original find in one of five runs.

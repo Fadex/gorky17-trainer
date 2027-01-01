@@ -72,7 +72,7 @@ namespace Gorky17Trainer
             top.Controls.Add(Button("Original", ResetItems, "Put this bag back."));
             top.Controls.Add(Button("Empty", EmptyBag, "Start with nothing."));
             copy.Click += (s, e) => CopyBag();
-            tips.SetToolTip(copy, "Ovitz, Sullivan and Trantigne all start with these items.");
+            tips.SetToolTip(copy, "Sullivan, Ovitz and Trantigne all start with these items.");
             top.Controls.Add(copy);
 
             var choice = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };

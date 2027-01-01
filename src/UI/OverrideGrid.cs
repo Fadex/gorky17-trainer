@@ -33,6 +33,8 @@ namespace Gorky17Trainer
 
         public Func<Entity, string> Note;       // for the mouse over a name
         public Func<Entity, Size, Bitmap> Picture;      // left of the name
+        public Size PictureRoom = new Size(40, 36);     // its height is that of the rows
+        public int NameWidth = 120, PlainRow = 22;      // next to a picture; without pictures
         private Sprites sprites;                // for the icons, null without
         private const int IconSize = 16;
         private readonly float scale;
@@ -101,7 +103,7 @@ namespace Gorky17Trainer
             {
                 if (e.RowIndex >= 0 && Picture != null)
                 {
-                    room = new Rectangle(r.X + Px(2), r.Y + 1, Px(PictureWidth), r.Height - 3);
+                    room = new Rectangle(r.X + Px(2), r.Y + 1, Px(PictureRoom.Width), r.Height - 3);
                     picture = Picture(entities[e.RowIndex], room.Size);
                 }
             }
@@ -134,16 +136,14 @@ namespace Gorky17Trainer
             e.Handled = true;
         }
 
-        private const int PictureWidth = 40, PictureRow = 36;
-
         public void Load(List<Entity> rows, Dictionary<string, int> saved)
         {
-            bool pictures = Picture != null && rows.Exists(e => Picture(e, new Size(PictureWidth, PictureRow)) != null);
+            bool pictures = Picture != null && rows.Exists(e => Picture(e, PictureRoom) != null);
             if (Picture != null)
             {
-                RowTemplate.Height = Px(pictures ? PictureRow : 22);
-                Columns[0].DefaultCellStyle.Padding = new Padding(pictures ? Px(PictureWidth + 4) : 0, 0, 0, 0);
-                Columns[0].Width = Px(pictures ? 160 : 140);
+                RowTemplate.Height = Px(pictures ? PictureRoom.Height : PlainRow);
+                Columns[0].DefaultCellStyle.Padding = new Padding(pictures ? Px(PictureRoom.Width + 4) : 0, 0, 0, 0);
+                Columns[0].Width = pictures ? Px(PictureRoom.Width + NameWidth) : Px(140);
             }
             CancelEdit();
             entities = rows;

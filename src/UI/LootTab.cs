@@ -8,7 +8,7 @@ namespace Gorky17Trainer
     // Chests in story order.
     internal sealed class LootTab : TrainerTab
     {
-        private readonly DataGridView grid = new DataGridView();
+        private readonly PictureGrid grid = new PictureGrid();
         private readonly CheckBox show = new CheckBox();
         private readonly Label state = new Label();
 
@@ -30,29 +30,15 @@ namespace Gorky17Trainer
             show.Margin = new Padding(12, 6, 3, 3);
             bar.Controls.AddRange(new Control[] { Buttons(setup.RollLoot, LootRandomizer.Clear), show, state });
 
-            grid.Dock = DockStyle.Fill;
-            grid.ReadOnly = true;
-            grid.AllowUserToAddRows = grid.AllowUserToDeleteRows = grid.AllowUserToResizeRows = false;
-            grid.RowHeadersVisible = false;
-            grid.BackgroundColor = SystemColors.Window;
-            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-            grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-            Column("When", 80);
-            Column("Chest", 100);
-            Column("Value", 50);
-            Column("Original contents", 220);
-            Column("New contents", 220);
+            grid.Column("When", 80);
+            grid.Column("Chest", 100);
+            grid.Column("Value", 50);
+            grid.Column("Original contents", 220);
+            grid.Column("New contents", 220);
             grid.Columns[4].Visible = false;
 
             Controls.Add(grid);
             Controls.Add(bar);
-        }
-
-        private void Column(string header, int weight)
-        {
-            grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = header, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable });
         }
 
         public override void LoadData(GameData data, Profile profile)
@@ -65,11 +51,12 @@ namespace Gorky17Trainer
             foreach (var p in profile.MoreLoot) more[p.Key] = p.Value;
 
             int top = grid.FirstDisplayedScrollingRowIndex;
-            grid.Rows.Clear();
+            grid.Begin(ItemNotes.Picture(data, data.Class(LootFeature.Launcher), Room) != null);
             int changed = 0;
             foreach (Chest chest in Chest.All(data))
             {
                 var before = new List<string>();
+                var first = new List<PictureStrip.Item>();
                 var kinds = new List<string>();     // the new ones; the game gets one stack of each
                 var amounts = new List<int>();
                 Action<string, int> add = (cls, amount) =>
@@ -86,26 +73,49 @@ namespace Gorky17Trainer
                 {
                     LootChoice now;
                     if (!choices.TryGetValue(slot.Ids[0], out now)) now = new LootChoice(slot.Class, slot.Count);
-                    before.Add(Loot.Describe(slot.Class, Loot.Amount(slot, slot.Class, slot.Count)));
+                    int amount = Loot.Amount(slot, slot.Class, slot.Count);
+                    before.Add(Loot.Describe(slot.Class, amount));
+                    first.Add(Item(data, slot.Class, amount));
                     int added;
                     more.TryGetValue(slot.Ids[0], out added);
+                    LootChoice other;
+                    added -= slot.Ids.FindAll(id => choices.TryGetValue(id, out other) && other.Class == Loot.Nothing).Count;      // a smaller stack
                     if (now.Class != Loot.Nothing) add(now.Class, Loot.Amount(slot, now.Class, now.Count, added));
                 }
                 LootChoice extra;
                 if (extras.TryGetValue(Profile.Key(chest.Level, chest.FileName), out extra))
                     add(extra.Class, extra.Count);
                 var after = new List<string>();
-                for (int i = 0; i < kinds.Count; i++) after.Add(Loot.Describe(kinds[i], amounts[i]));
+                var then = new List<PictureStrip.Item>();
+                for (int i = 0; i < kinds.Count; i++)
+                {
+                    after.Add(Loot.Describe(kinds[i], amounts[i]));
+                    then.Add(Item(data, kinds[i], amounts[i]));
+                }
                 string old = string.Join(", ", before.ToArray()), current = string.Join(", ", after.ToArray());
                 int row = grid.Rows.Add(Chest.Phases[chest.Phase], chest.Where + (chest.CanMiss ? " (easy to miss)" : ""), chest.Rating, old, current);
+                grid.SetPictures(row, 3, new PictureStrip(first, "", Room, 73));
+                grid.SetPictures(row, 4, new PictureStrip(then, "", Room, 73));
                 grid.Rows[row].Cells[3].ToolTipText = Notes(data, new List<LootSlot>(chest.Slots).ConvertAll(s => s.Class));
                 grid.Rows[row].Cells[4].ToolTipText = Notes(data, kinds);
                 if (old == current) continue;
                 changed++;
                 grid.Rows[row].Cells[4].Style.BackColor = Color.LightYellow;
             }
+            grid.Finish();
             ScrollTo(grid, top);
             state.Text = changed == 0 ? "Original loot." : changed + " of " + grid.Rows.Count + " places changed.";
+        }
+
+        private static readonly Size Room = new Size(56, 34);
+
+        private static PictureStrip.Item Item(GameData data, string cls, int amount)
+        {
+            return new PictureStrip.Item
+            {
+                Name = AllyFeature.ItemName(cls.Substring(3, cls.Length - 5)), Count = amount,
+                Picture = room => ItemNotes.Picture(data, data.Class(cls), room)
+            };
         }
 
         // The game's description of each item

@@ -11,16 +11,19 @@ namespace Gorky17Trainer
 
         public ItemsTab() : base("Items")
         {
-            var columns = new List<GridColumn> { new GridColumn { Key = "armor", Header = "Blocks per hit", Width = 95, Max = 99 } };
+            var columns = new List<GridColumn> { new GridColumn { Key = "armor", Header = "Blocks per hit", Width = 80, Max = 99 } };
             for (int i = 0; i < EnemyFeature.Resistances.Length; i++)
-                columns.Add(new GridColumn { Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, Width = 62,
+                columns.Add(new GridColumn { Key = EnemyFeature.Resistances[i], Header = EnemyFeature.ResistanceNames[i], Kind = CellKind.Flag, Width = 57,
                     Icons = new[] { EnemyFeature.ResistanceIcons[i] } });
             armor = new OverrideGrid(columns.ToArray());
             healing = new OverrideGrid(
                 new GridColumn { Key = "hp", Header = "Heals HP", Max = 999, CanAdd = false },
                 new GridColumn { Key = ItemFeature.Cures, Header = "Cures", Kind = CellKind.Flag, CanAdd = false });
 
-            armor.RowTemplate.Height = healing.RowTemplate.Height = 19;     // all rows fit the smallest window
+            armor.PictureRoom = healing.PictureRoom = new Size(48, 24);     // all rows fit the smallest window
+            armor.PlainRow = healing.PlainRow = 19;
+            armor.NameWidth = 112;
+            healing.NameWidth = 145;
 
             // One pair of buttons for both, so only one of them may have a selection.
             armor.Enter += (s, e) => healing.ClearSelection();
@@ -29,9 +32,9 @@ namespace Gorky17Trainer
             var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1 };
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            page.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
+            page.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
             page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            page.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
+            page.RowStyles.Add(new RowStyle(SizeType.Percent, 70));
             page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             page.Controls.Add(Title("Armor and the immunities it gives"));
             page.Controls.Add(armor);
@@ -67,6 +70,7 @@ namespace Gorky17Trainer
         public override void LoadData(GameData data, Profile profile)
         {
             armor.UseIcons(data.Pictures);
+            armor.Picture = healing.Picture = (e, room) => ItemNotes.Picture(data, e.Script, room);
             armor.Note = healing.Note = e => ItemNotes.Wrap(data.Texts.Of(e.Script));
             armor.Load(ItemFeature.Armor(data), profile.Values);
             healing.Load(ItemFeature.Cure(data), profile.Values);

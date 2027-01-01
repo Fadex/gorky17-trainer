@@ -42,6 +42,7 @@ namespace Gorky17Trainer
 
         private const int MaxEnemies = 9;       // the most any original battle has
         private const int MaxSoldiers = 12;     // the crossing already has eight; the game's own lists have room for far more
+        private const double Reach = 0.5, FarReach = 0.7;       // how much stronger or weaker a replacement may be, as a logarithm
         private const int Tries = 400, WaveTries = 60;
         private const int HeroDistance = 4;
         private const double Crowded = 1.2;     // makes up for ordinary battles that have no room for a group
@@ -68,7 +69,7 @@ namespace Gorky17Trainer
         // High settings favour strong monsters anyway, so there the extra chances fade.
         private static readonly Dictionary<string, double> Favours = new Dictionary<string, double>
         {
-            { Harvester, 5 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 4 }, { "paingod", 0.75 }, { "rc28", 0.6 }, { "hornet", 0.7 }, { "squeaker", 2.2 }, { "fang", 0.55 }, { Dog, 0.33 }
+            { Harvester, 5.8 }, { "lilith", 5 }, { "needle", 4 }, { Monster.Freezer, 4.2 }, { "jetelmer", 4 }, { "paingod", 0.75 }, { "rc28", 0.6 }, { "hornet", 0.7 }, { "squeaker", 2.2 }, { "fang", 0.55 }, { Dog, 0.33 }
         };
 
         private double Favour(Monster m)
@@ -239,14 +240,18 @@ namespace Gorky17Trainer
             CountFixed(b, used);
             if (cast.Count == 0) return plan;
             double before = 0, after = 0, aim = 0, more = Math.Exp(0.4 * Tougher);
+            int narrow = 0;
             foreach (Fighter f in cast)
             {
                 Predicate<Monster> suits = m => (m.Ranged || !f.Monster.Ranged) && (!f.Later || Welcome(b, m));
                 double power = Tougher == 0 ? f.Monster.Power : Within(f.Monster, more, big.Contains(f), suits);
+                // Few are small and weak, so in their place the choice goes further, or the battle would always be the same.
+                bool few = pool.FindAll(m => m.Name != Unseen && (m.Size == 1 || big.Contains(f)) && suits(m) && Math.Abs(Math.Log(m.Power / power)) <= Reach).Count < 3;
+                if (few) narrow++;
                 // With the balance rules on top, about nine in ten Garcias stay.
                 bool stays = f.Monster.Name == Unseen || (f.Monster.Name == Garcia && random.NextDouble() < 0.5);
                 Monster now = !stays && random.Next(100) < Share
-                    ? Pick(b, power, f.Monster, big.Contains(f), used, suits)
+                    ? Pick(b, power, f.Monster, big.Contains(f), used, suits, few)
                     : f.Monster;
                 Count(used, now);
                 plan.Cast[f] = now;
@@ -259,7 +264,9 @@ namespace Gorky17Trainer
             foreach (var u in used)
                 if (!Fits(b, u.Key, u.Value)) return null;
             double health = plan.After / (double)plan.Before, strength = after / aim;
-            return health < 0.8 * Math.Min(1, more) || health > 1.25 * Math.Max(1, more * more) || strength < 0.85 || strength > 1.2 ? null : plan;
+            bool loose = narrow * 2 > cast.Count;
+            return health < 0.8 * Math.Min(1, more) || health > (loose ? 1.35 : 1.25) * Math.Max(1, more * more)
+                || strength < 0.85 || strength > (loose ? 1.35 : 1.2) ? null : plan;
         }
 
         // The strength wanted instead of a monster's own, as far as there are monsters like that.
@@ -404,12 +411,12 @@ namespace Gorky17Trainer
         }
 
         // A suitable monster of about the given strength; the original one and those already present are less likely.
-        private Monster Pick(Battle b, double power, Monster original, bool bigFits, Dictionary<Monster, int> used, Predicate<Monster> suits)
+        private Monster Pick(Battle b, double power, Monster original, bool bigFits, Dictionary<Monster, int> used, Predicate<Monster> suits, bool further)
         {
             return Draw(m =>
             {
                 double off = Math.Log(m.Power / power);
-                if ((m.Size == 2 && !bigFits) || Math.Abs(off) > 0.5 || !suits(m)) return 0;
+                if ((m.Size == 2 && !bigFits) || Math.Abs(off) > (further ? FarReach : Reach) || !suits(m)) return 0;
                 int n;
                 used.TryGetValue(m, out n);
                 bool unseen = m.Name == Unseen;
@@ -419,7 +426,7 @@ namespace Gorky17Trainer
                     if (unseen) off *= 1 - Tougher;             // stronger than it looks
                     else if (m != original && !Welcome(b, m)) off += (off < 0 ? -1 : 1) * 0.5 * Tougher;    // and these are weaker
                 }
-                return Math.Exp(-off * off / 0.08) * Math.Pow(0.5, n) * Favour(m) * (m.Name == Harvester ? 1 : m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
+                return Math.Exp(-off * off / (further ? 0.25 : 0.08)) * Math.Pow(0.5, n) * Favour(m) * (Early(b) && Math.Abs(off) > Reach ? 0.35 : 1) * (m.Name == Harvester ? 1 : m == original || unseen ? 0.25 : m.Name == Garcia && original.Ranged ? 0.08 : 1);
             }) ?? original;
         }
 

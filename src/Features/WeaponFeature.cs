@@ -11,9 +11,11 @@ namespace Gorky17Trainer
     }
 
     // Statistics of the weapons the heroes can get. The scripts of some also mention min_damage, range,
-    // effect_time and the like, but the game never uses those.
+    // effect_time and the like, but the game never uses those. The attracting device is left out, as it does no damage.
     internal sealed class WeaponFeature : IFeature
     {
+        private const string Device = "cw_actracting_device.s";
+
         public static readonly WeaponStat[] StatList =
         {
             new WeaponStat { Key = "max_damage", Label = "Damage" },
@@ -60,7 +62,7 @@ namespace Gorky17Trainer
             {
                 bool fist = f.Name.Equals(@"gamestart\gs_fist_all.wpn", StringComparison.OrdinalIgnoreCase);
                 bool weapon = f.Name.StartsWith(@"classes\cw_", StringComparison.OrdinalIgnoreCase) && f.Is(".s")
-                    && obtainable.Contains(f.FileName);
+                    && obtainable.Contains(f.FileName) && !f.FileName.Equals(Device, StringComparison.OrdinalIgnoreCase);
                 if (!fist && !weapon) continue;
                 string name = fist ? "Fist" : AllyFeature.ItemName(f.FileName.Substring(3, f.FileName.Length - 5));
                 var entity = new Entity(f, name, keys);

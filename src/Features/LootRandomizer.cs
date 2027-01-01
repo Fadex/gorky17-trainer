@@ -145,7 +145,7 @@ namespace Gorky17Trainer
         }
         private static readonly Throwable[] Thrown =
         {
-            new Throwable { Class = "cw_knife_throwing.s", Usual = 16, Most = 8, From = 1, Until = 8 },
+            new Throwable { Class = "cw_knife_throwing.s", Usual = 20, Most = 8, From = 1, Until = 8 },
             new Throwable { Class = "cw_grenade.s", Usual = 30, Most = 6, From = 1 },
             new Throwable { Class = "cw_vodka.s", Usual = 10, Most = 4, From = 1 },
             new Throwable { Class = "cw_gasoline.s", Usual = 10, Most = 4, From = 1 },
@@ -165,10 +165,10 @@ namespace Gorky17Trainer
         };
 
         // Needed by the story: the rockets come with the one for the hotel door, a stun grenade gets Slavsky
-        // out of his hut, and the crowbar (or an axe) uncovers the ion rifle in the factory.
+        // out of his hut. The boards in the factory take a crowbar or an axe, and AddMelee makes sure of an axe.
         private static readonly HashSet<string> Locked = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "04c_rockets", "03mob_stun_bomb1", "03mf_b3_crowbar1"
+            "04c_rockets", "03mob_stun_bomb1"
         };
 
         // Last phase of the port, museum (with the sewers), city and laboratory.
@@ -188,6 +188,7 @@ namespace Gorky17Trainer
             public Kind Kind;
             public string Class;
             public int Count;
+            public int Left;        // how many of the items stay, if the new kind comes in smaller numbers; 0 = all
         }
 
         private List<Chest> chests;
@@ -249,7 +250,9 @@ namespace Gorky17Trainer
                     foreach (Slot slot in slots[chest])
                     {
                         if (Same(slot.Class, slot.Source.Class) && slot.Count == slot.Source.Count) continue;
-                        foreach (string id in slot.Source.Ids) profile.Loot[id] = new LootChoice(slot.Class, slot.Count);
+                        List<string> ids = slot.Source.Ids;
+                        for (int i = 0; i < ids.Count; i++)
+                            profile.Loot[ids[i]] = slot.Left > 0 && i >= slot.Left ? new LootChoice(Loot.Nothing, 0) : new LootChoice(slot.Class, slot.Count);
                     }
                 if (Throwables) AddKnives(profile);
                 if (Healing) AddHealing(profile);
@@ -1215,6 +1218,8 @@ namespace Gorky17Trainer
             return sum;
         }
 
+        private const double BigStackKnives = 2.2, SmallerStack = 0.6;     // chances, compared with a kind that fits as it is
+
         private void RollOthers()
         {
             Exchange(Kind.Melee);
@@ -1225,10 +1230,6 @@ namespace Gorky17Trainer
                 foreach (Slot slot in slots[chest])
                     if (slot.Kind == Kind.Throwable) places.Add(new KeyValuePair<Chest, Slot>(chest, slot));
             Shuffled(places);
-            // Only knives fit the biggest stack, so it chooses before the others in its chest.
-            List<KeyValuePair<Chest, Slot>> big = places.FindAll(p => p.Value.Source.Ids.Count > 6);
-            places.RemoveAll(big.Contains);
-            places.InsertRange(0, big);
             var given = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var place in places) place.Value.Class = "";
             foreach (var place in places)
@@ -1239,16 +1240,19 @@ namespace Gorky17Trainer
                 bool rich = slots[chest].Exists(s => s.Kind == Kind.Super || (s.Kind == Kind.Gun && Worth(dealt[s]) > chest.Rating + 2));
                 // Good ones make up for a plainer weapon.
                 bool treat = IsTreasure(chest) && !slots[chest].Exists(s => s.Kind == Kind.Gun && Worth(dealt[s]) >= 7);
-                slot.Class = Weighted(Thrown, t =>
+                Func<Throwable, int> most = t => Same(t.Class, slot.Source.Class) ? items : Math.Min(items, t.Most + (treat && t.Strong && t.From <= 3 ? 1 : 0));
+                Throwable chosen = Weighted(Thrown, t =>
                 {
                     bool special = treat && t.Strong && t.From <= 3;
                     if ((chest.Phase < t.From && !special) || chest.Phase > t.Until) return 0;
-                    if (items > t.Most + (special ? 1 : 0) && !Same(t.Class, slot.Source.Class)) return 0;
                     if (slots[chest].Exists(s => Same(s.Class, t.Class))) return 0;     // no two stacks of the same
                     // Rarer once there are many, so that no run has far more than usual. Knives take the big stacks.
-                    return t.Usual * Math.Exp(-2 * Of(given, t.Class) / t.Usual) * (special ? 4 : t.Strong && rich ? 0.2 : 1) * (t.Most == 8 && items > 4 ? 6 : 1);
-                }).Class;
-                Add(given, slot.Class, items);
+                    return t.Usual * Math.Exp(-2 * Of(given, t.Class) / t.Usual) * (special ? 4 : t.Strong && rich ? 0.2 : 1) * (t.Most == 8 && items > 4 ? BigStackKnives : 1)
+                        * (most(t) < items ? SmallerStack : 1);
+                });
+                slot.Class = chosen.Class;
+                slot.Left = most(chosen) < items ? most(chosen) : 0;
+                Add(given, slot.Class, most(chosen));
             }
         }
 
